@@ -3,7 +3,8 @@
 Single source of truth for agents working on **headless-frontend**: an ABAP
 implementation of the browser side of the abap2UI5 wire protocol.
 `z2ui5_cl_frontend_sim` builds the request the UI5 frontend builds, hands it
-to `z2ui5_cl_ui5_handler` and replays the response - so an abap2UI5 app can
+to `z2ui5_cl_ui5_headless` (abap2UI5's released roundtrip without HTTP, `src/02`)
+and replays the response - so an abap2UI5 app can
 be driven from ABAP Unit, without a browser. `CLAUDE.md` next to this file is
 a pointer at it, nothing more. Human-facing docs: [README](README.md),
 [CONTRIBUTING](CONTRIBUTING.md), [ROADMAP](ROADMAP.md).
@@ -34,6 +35,10 @@ a pointer at it, nothing more. Human-facing docs: [README](README.md),
   which pins this repository in its `.github/deps.json`. Change them only
   additively; run that repository's `npm run check` and `npm run unit` against
   your change before pushing.
+- Every roundtrip goes through `z2ui5_cl_ui5_headless` - never back to the
+  internal `z2ui5_cl_ui5_handler`. What the simulator needs of the framework
+  and that entry does not offer is added THERE (abap2UI5, `src/02`), not
+  reached for here. It is in abap2UI5 from the release after 1.151.0 on.
 - Test doubles implement framework interfaces (`z2ui5_if_ui5_draft_store`):
   a new method there is a compile error here.
 
