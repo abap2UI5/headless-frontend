@@ -726,7 +726,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD model_sent.
 
     TRY.
-        DATA(lo_req) = z2ui5_cl_ajson=>parse( sim->get_request_json( ) ).
+        DATA(lo_req) = z2ui5_cl_ui5_ajs=>parse( sim->get_request_json( ) ).
         DATA(lo_model) = lo_req->slice( |/value/MODEL{ path }| ).
         IF lo_model IS BOUND.
           result = lo_model->stringify( ).

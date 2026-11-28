@@ -498,7 +498,7 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       BEGIN OF ty_s_edit,
         model TYPE string,
         path  TYPE string,
-        val   TYPE REF TO z2ui5_if_ajson,
+        val   TYPE REF TO z2ui5_if_ui5_ajs,
       END OF ty_s_edit.
     TYPES ty_t_edit TYPE STANDARD TABLE OF ty_s_edit WITH EMPTY KEY.
 
@@ -549,7 +549,7 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
         route_draft   TYPE clike        OPTIONAL
         timer         TYPE abap_bool    DEFAULT abap_false
         t_arg         TYPE string_table OPTIONAL
-        delta         TYPE REF TO z2ui5_if_ajson OPTIONAL
+        delta         TYPE REF TO z2ui5_if_ui5_ajs OPTIONAL
       RETURNING
         VALUE(result) TYPE string.
 
@@ -568,7 +568,7 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
     METHODS edit_add
       IMPORTING
         path  TYPE clike
-        val   TYPE REF TO z2ui5_if_ajson
+        val   TYPE REF TO z2ui5_if_ui5_ajs
         layer TYPE clike.
 
     METHODS edits_prune.
@@ -577,17 +577,17 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       IMPORTING
         model TYPE string
       EXPORTING
-        delta TYPE REF TO z2ui5_if_ajson
+        delta TYPE REF TO z2ui5_if_ui5_ajs
         data  TYPE string.
 
     METHODS delta_copy
       IMPORTING
-        from      TYPE REF TO z2ui5_if_ajson
+        from      TYPE REF TO z2ui5_if_ui5_ajs
         from_path TYPE string
-        to        TYPE REF TO z2ui5_if_ajson
+        to        TYPE REF TO z2ui5_if_ui5_ajs
         to_path   TYPE string
       RAISING
-        z2ui5_cx_ajson_error.
+        z2ui5_cx_ui5_ajs_error.
 
     CLASS-METHODS delta_steps
       IMPORTING
@@ -597,7 +597,7 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
 
     CLASS-METHODS json_path
       IMPORTING
-        json          TYPE REF TO z2ui5_if_ajson
+        json          TYPE REF TO z2ui5_if_ui5_ajs
         path          TYPE string
       RETURNING
         VALUE(result) TYPE string.
@@ -606,13 +606,13 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       IMPORTING
         json          TYPE clike
       RETURNING
-        VALUE(result) TYPE REF TO z2ui5_if_ajson.
+        VALUE(result) TYPE REF TO z2ui5_if_ui5_ajs.
 
     CLASS-METHODS json_of_string
       IMPORTING
         value         TYPE clike
       RETURNING
-        VALUE(result) TYPE REF TO z2ui5_if_ajson.
+        VALUE(result) TYPE REF TO z2ui5_if_ui5_ajs.
 
     CLASS-METHODS row_path
       IMPORTING
@@ -628,23 +628,23 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
 
     METHODS parse_view
       IMPORTING
-        resp  TYPE REF TO z2ui5_if_ajson
+        resp  TYPE REF TO z2ui5_if_ui5_ajs
         slot  TYPE string
         model TYPE string.
 
     METHODS parse_custom_action
       IMPORTING
-        resp TYPE REF TO z2ui5_if_ajson
+        resp TYPE REF TO z2ui5_if_ui5_ajs
         path TYPE string.
 
     METHODS parse_nav
       IMPORTING
-        resp TYPE REF TO z2ui5_if_ajson
+        resp TYPE REF TO z2ui5_if_ui5_ajs
         path TYPE string.
 
     METHODS json_args
       IMPORTING
-        resp          TYPE REF TO z2ui5_if_ajson
+        resp          TYPE REF TO z2ui5_if_ui5_ajs
         path          TYPE string
       RETURNING
         VALUE(result) TYPE string_table.
@@ -654,7 +654,7 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
         source TYPE string
         method TYPE string
         text   TYPE string
-        opt    TYPE REF TO z2ui5_if_ajson OPTIONAL.
+        opt    TYPE REF TO z2ui5_if_ui5_ajs OPTIONAL.
 
     METHODS layer_display
       IMPORTING
@@ -773,7 +773,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
 
     DATA ls_state TYPE ty_s_state.
     TRY.
-        z2ui5_cl_ajson=>parse( CONV string( state ) )->to_abap( IMPORTING ev_container = ls_state ).
+        z2ui5_cl_ui5_ajs=>parse( CONV string( state ) )->to_abap( IMPORTING ev_container = ls_state ).
       CATCH cx_root INTO DATA(lx).
         RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error
           EXPORTING
@@ -860,7 +860,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     lv_json = json.
 
     DATA(lo_row) = json_parse_value( json ).
-    IF lo_row IS NOT BOUND OR lo_row->get_node_type( `/` ) <> z2ui5_if_ajson_types=>node_type-object.
+    IF lo_row IS NOT BOUND OR lo_row->get_node_type( `/` ) <> z2ui5_if_ui5_ajs_types=>node_type-object.
       RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error
         EXPORTING val = |SET_ROW_NO_OBJECT - the row { row } of { table } takes a JSON object of column values, not: { lv_json }|.
     ENDIF.
@@ -1021,7 +1021,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     DATA lt_path TYPE string_table.
     DATA lt_whole TYPE string_table.
     DATA lv_attr TYPE string.
-    DATA lo_data TYPE REF TO z2ui5_if_ajson.
+    DATA lo_data TYPE REF TO z2ui5_if_ui5_ajs.
 
     CLEAR: delta, data.
     LOOP AT mt_edit INTO DATA(ls_edit) WHERE model = model. "#EC CI_SORTSEQ
@@ -1041,9 +1041,9 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
 
     TRY.
         IF lv_model IS INITIAL.
-          lo_data = z2ui5_cl_ajson=>create_empty( ).
+          lo_data = z2ui5_cl_ui5_ajs=>create_empty( ).
         ELSE.
-          lo_data = z2ui5_cl_ajson=>parse( lv_model ).
+          lo_data = z2ui5_cl_ui5_ajs=>parse( lv_model ).
         ENDIF.
         LOOP AT mt_edit INTO ls_edit WHERE model = model. "#EC CI_SORTSEQ
           lo_data->set( iv_path         = json_path( json = lo_data
@@ -1053,7 +1053,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
         ENDLOOP.
         data = lo_data->stringify( ).
 
-        delta = z2ui5_cl_ajson=>create_empty( ).
+        delta = z2ui5_cl_ui5_ajs=>create_empty( ).
         LOOP AT lt_path INTO DATA(lv_path).
           SPLIT lv_path AT `/` INTO TABLE DATA(lt_seg).
           DELETE lt_seg WHERE table_line IS INITIAL.
@@ -1167,7 +1167,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     DELETE lt_seg WHERE table_line IS INITIAL.
     LOOP AT lt_seg INTO DATA(lv_seg).
       DATA(lv_parent) = COND string( WHEN result IS INITIAL THEN `/` ELSE result ).
-      IF lv_seg CO `0123456789` AND json->get_node_type( lv_parent ) = z2ui5_if_ajson_types=>node_type-array.
+      IF lv_seg CO `0123456789` AND json->get_node_type( lv_parent ) = z2ui5_if_ui5_ajs_types=>node_type-array.
         lv_index = lv_seg.
         lv_index = lv_index + 1.
         lv_seg = |{ lv_index }|.
@@ -1187,7 +1187,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     DATA lv_json TYPE string.
     lv_json = json.
     TRY.
-        DATA(lo_wrap) = z2ui5_cl_ajson=>parse( |\{"v":{ lv_json }\}| ).
+        DATA(lo_wrap) = z2ui5_cl_ui5_ajs=>parse( |\{"v":{ lv_json }\}| ).
         IF lines( lo_wrap->members( `/` ) ) = 1.
           result = lo_wrap->slice( `/v` ).
         ENDIF.
@@ -1202,7 +1202,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     DATA lv_value TYPE string.
     lv_value = value.
     TRY.
-        result = z2ui5_cl_ajson=>create_empty( ).
+        result = z2ui5_cl_ui5_ajs=>create_empty( ).
         result->set( iv_path         = `/`
                      iv_val          = lv_value
                      iv_ignore_empty = abap_false ).
@@ -1309,7 +1309,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
   METHOD build_request.
 
     TRY.
-        DATA(lo_req) = CAST z2ui5_if_ajson( z2ui5_cl_ajson=>create_empty( ) ).
+        DATA(lo_req) = CAST z2ui5_if_ui5_ajs( z2ui5_cl_ui5_ajs=>create_empty( ) ).
 
         IF mv_id IS NOT INITIAL.
           lo_req->set( iv_path = `/value/S_FRONT/ID`
@@ -1372,10 +1372,10 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
 
   METHOD parse_response.
 
-    DATA lo_resp TYPE REF TO z2ui5_if_ajson.
+    DATA lo_resp TYPE REF TO z2ui5_if_ui5_ajs.
 
     TRY.
-        lo_resp = z2ui5_cl_ajson=>parse( json ).
+        lo_resp = z2ui5_cl_ui5_ajs=>parse( json ).
       CATCH cx_root INTO DATA(lx).
         RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error EXPORTING val = lx.
     ENDTRY.
@@ -1555,7 +1555,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
 
       WHEN z2ui5_if_ui5_types=>cs_global_target-message_toast
         OR z2ui5_if_ui5_types=>cs_global_target-message_box.
-        DATA(lo_opt) = COND #( WHEN resp->get_node_type( lv_opt ) = z2ui5_if_ajson_types=>node_type-object
+        DATA(lo_opt) = COND #( WHEN resp->get_node_type( lv_opt ) = z2ui5_if_ui5_ajs_types=>node_type-object
                                THEN resp->slice( lv_opt ) ).
         message_add( source = COND #( WHEN lv_target = z2ui5_if_ui5_types=>cs_global_target-message_toast
                                       THEN `toast`
@@ -1583,7 +1583,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
       IF lv_type IS INITIAL.
         EXIT.
       ENDIF.
-      IF lv_type = z2ui5_if_ajson_types=>node_type-object OR lv_type = z2ui5_if_ajson_types=>node_type-array.
+      IF lv_type = z2ui5_if_ui5_ajs_types=>node_type-object OR lv_type = z2ui5_if_ui5_ajs_types=>node_type-array.
         TRY.
             INSERT resp->slice( lv_path )->stringify( ) INTO TABLE result.
           CATCH cx_root.
@@ -1912,7 +1912,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
 
     LOOP AT lt_model INTO DATA(lv_model) WHERE table_line IS NOT INITIAL.
       TRY.
-          DATA(lo_model) = CAST z2ui5_if_ajson( z2ui5_cl_ajson=>parse( lv_model ) ).
+          DATA(lo_model) = CAST z2ui5_if_ui5_ajs( z2ui5_cl_ui5_ajs=>parse( lv_model ) ).
           IF lo_model->exists( lv_path ) = abap_true.
             result = lo_model->get_string( lv_path ).
             RETURN.
@@ -1978,7 +1978,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
                                        model_last = mv_model_last
                                        t_layer    = mt_layer ).
     TRY.
-        DATA(lo_json) = CAST z2ui5_if_ajson( z2ui5_cl_ajson=>create_empty( ) ).
+        DATA(lo_json) = CAST z2ui5_if_ui5_ajs( z2ui5_cl_ui5_ajs=>create_empty( ) ).
         lo_json->set( iv_path = `/`
                       iv_val  = ls_state ).
         result = lo_json->stringify( ).
