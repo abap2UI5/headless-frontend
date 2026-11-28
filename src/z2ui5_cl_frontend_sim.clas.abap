@@ -3,7 +3,7 @@
 "! Drives an app through the same request/response JSON protocol the UI5
 "! frontend uses (see abap2UI5 app/webapp/core/Server.js), but entirely on the
 "! server - no browser required. Each call to start( )/click( ) is one
-"! roundtrip: the request struct is filled, z2ui5_cl_ui5_handler runs the
+"! roundtrip: the request struct is filled, z2ui5_cl_ui5_headless runs the
 "! app, and the response is replayed the way the frontend replays it - view
 "! layers built and torn down, models pushed, messages shown, follow-up
 "! actions and the browser-history intent recorded.
@@ -512,7 +512,8 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       END OF ty_s_step.
     TYPES ty_t_step TYPE STANDARD TABLE OF ty_s_step WITH EMPTY KEY.
 
-    DATA mo_handler      TYPE REF TO z2ui5_cl_ui5_handler.
+    " the browser tab: one roundtrip each, a stateful app kept between them
+    DATA mo_tab          TYPE REF TO z2ui5_cl_ui5_headless.
     DATA mt_edit         TYPE ty_t_edit.
     DATA mv_id           TYPE string.
     DATA mv_app          TYPE string.
@@ -735,7 +736,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     " so a session that cannot be continued fails on resume( ) with a reason
     " instead of on the next click( ) with a restore error
     IF lv_id IS INITIAL
-        OR z2ui5_cl_ui5_srv_draft=>get_instance( )->check_exists( lv_id ) = abap_false.
+        OR z2ui5_cl_ui5_headless=>draft_check( lv_id ) = abap_false.
       RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error
         EXPORTING
           val = |RESUME_NO_DRAFT - no draft { lv_id } for this user. It expired, belongs to another user, | &&
@@ -798,9 +799,9 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     " the app class and the model as the client was left holding it - the
     " draft carries both; the view XML it does not
     TRY.
-        DATA(lo_app) = z2ui5_cl_ui5_app_cont=>db_load( mv_id ).
-        mv_app = z2ui5_cl_ui5_util_context=>rtti_get_classname_by_ref( lo_app->mo_app ).
-        mv_model_last = lo_app->model_json_stringify( ).
+        DATA(ls_draft) = z2ui5_cl_ui5_headless=>draft_read( mv_id ).
+        mv_app        = ls_draft-app.
+        mv_model_last = ls_draft-model.
       CATCH cx_root ##NO_HANDLER.
         " the next roundtrip restores the draft itself and reports what is
         " wrong with it - this is only the read-ahead for get_value( )
@@ -1248,41 +1249,19 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
                                       delta       = lo_delta ).
     mv_req_json = lv_request.
 
-    " Reuse the handler for sticky apps, create a fresh one otherwise -
-    " the same distinction z2ui5_cl_ui5_http_handler=>_http_post makes. Draft
-    " based apps chain their state through the persisted id in the request.
-    IF mo_handler IS BOUND.
-      mo_handler->mv_request_json = lv_request.
-      mo_handler->mv_session_sticky = abap_true.
-    ELSE.
-      mo_handler = NEW z2ui5_cl_ui5_handler( lv_request ).
-      mo_handler->mv_session_sticky = abap_false.
+    " one roundtrip through the framework's released headless entry: it
+    " keeps the handler of a sticky app and creates a fresh one otherwise,
+    " the same distinction z2ui5_cl_ui5_http_handler makes, and on a failed
+    " roundtrip of a sticky app it puts back the state it started with
+    IF mo_tab IS NOT BOUND.
+      mo_tab = NEW #( ).
     ENDIF.
-
-    " like _http_post: a held handler answers the next request from the
-    " action it holds, so a failed roundtrip must leave the one it started
-    " with - not a half-navigated one - and none of its queues
-    DATA(lo_action_before) = mo_handler->mo_action.
     TRY.
-        DATA(ls_response) = mo_handler->main( ).
+        DATA(lv_response) = mo_tab->request( lv_request ).
       CATCH cx_root INTO DATA(lx).
-        IF mo_handler->mv_session_sticky = abap_true.
-          mo_handler->mo_action = lo_action_before.
-          CLEAR mo_handler->mo_action->ms_next.
-        ELSE.
-          CLEAR mo_handler.
-        ENDIF.
-        " the handler does not render app exceptions itself (that is the job
-        " of _main in the http handler) - surface the real text to the caller
+        " the framework does not render app exceptions here (that is the
+        " http handler's job) - surface the real text to the caller
         RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error EXPORTING val = lx.
-    ENDTRY.
-
-    TRY.
-        IF mo_handler->mo_action->mo_app->mv_check_sticky = abap_false.
-          CLEAR mo_handler.
-        ENDIF.
-      CATCH cx_root.
-        CLEAR mo_handler.
     ENDTRY.
 
     " the values that went out stay in the model of the layer that sent them,
@@ -1297,7 +1276,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
       ENDIF.
     ENDIF.
 
-    parse_response( ls_response-body ).
+    parse_response( lv_response ).
 
     " the sent edits are done; the edits of another model wait for an event
     " of their own layer - as long as that layer is open
@@ -1966,7 +1945,7 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD is_sticky.
-    result = xsdbool( mo_handler IS BOUND ).
+    result = xsdbool( mo_tab IS BOUND AND mo_tab->check_sticky( ) = abap_true ).
   ENDMETHOD.
 
   METHOD get_state.

@@ -9,7 +9,7 @@ follow-up actions. That is the entire contract.
 
 This repo takes that contract seriously and plays the other side of it in ABAP.
 `z2ui5_cl_frontend_sim` builds the same request the UI5 frontend builds,
-hands it to `z2ui5_cl_ui5_handler`, and replays the response the way the
+hands it to the framework (`z2ui5_cl_ui5_headless`), and replays the response the way the
 frontend does — all in the same session, in the same call stack, in a plain
 ABAP Unit test.
 
@@ -290,9 +290,13 @@ Standard, ABAP Cloud and 7.02: on 7.02 - 7.40 install the branch `702`, which
 `publish-702` downports from `main` on every push (with abap2UI5 from its
 `702` branch).
 
-The simulator works on the core's engine (`z2ui5_cl_ui5_handler` and the draft
-service), which is not part of abap2UI5's released API in `src/02` — a core
-change there can require a change here.
+The simulator runs every roundtrip through `z2ui5_cl_ui5_headless`, the
+released headless entry of abap2UI5's `src/02` (request JSON in, response JSON
+out, a stateful app kept per instance; `draft_check( )` / `draft_read( )` for
+`resume( )`) - the next release after 1.151.0 is the first that has it. What it
+still borrows from outside the released API is the core's vendored JSON
+library and the protocol's constants (`z2ui5_if_ui5_types`) - a core change
+there can require a change here.
 
 ### Parallel installation (namespace rename)
 
