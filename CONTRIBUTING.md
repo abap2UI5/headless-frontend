@@ -88,7 +88,15 @@ runs the generated tests of `Z2UI5_CL_FRONTEND*` with a runner of its own
 failure or when none ran. About half a minute.
 
 The framework under test is the release `package.json` pins, not abap2UI5's
-`main`. `@abaplint/transpiler-cli` is pinned to the version that package was
+`main` - unless `src/` already calls what only `main` has (the lint reads
+abap2UI5 from `main`). Then `CONFIG.framework.ref` in `unit.mjs` pins the
+abap2UI5 commit to test against: the script checks it out under
+`.unit/abap2UI5`, downports it there (`npm ci`, `npm run downport`, about a
+minute) and transpiles `src/` with that `downport/` instead of the package's,
+with the package's transpiler and libraries. `UNIT_ABAP2UI5_REF=<commit or
+branch>` overrides the pin, `UNIT_ABAP2UI5_REF=release` takes the package.
+Once a release with that commit is on npm, bump the package and set the ref
+back to `null`. `@abaplint/transpiler-cli` is pinned to the version that package was
 built with (`abap2ui5.transpiler` in its `package.json`) - the transpile
 refuses another one, so move the two together.
 

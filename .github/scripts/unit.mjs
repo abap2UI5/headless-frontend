@@ -34,6 +34,19 @@
  *                repository - the transpiler reads every folder relative to it.
  *                Its output/ is emptied before every transpile
  *   UNIT_FILTER  run only the tests whose "OBJECT: class->method" contains it
+ *   UNIT_ABAP2UI5_REF  abap2UI5 at this commit or branch instead of
+ *                CONFIG.framework.ref ("release" takes the package's downport/)
+ *
+ * AHEAD OF THE RELEASE. src/ follows abap2UI5 main - the lint reads it from
+ * there - and may call what no release on npm has yet (z2ui5_cl_ui5_headless,
+ * z2ui5_cl_ui5_ajs: after 1.151.0). Then CONFIG.framework.ref pins the
+ * abap2UI5 commit to test against, and step 1 takes the framework's ABAP from
+ * there instead of from the package: a checkout of that one commit under
+ * UNIT_DIR/abap2UI5, its `npm ci` and `npm run downport` (about a minute),
+ * and its node/ as the package folder transpileConfig( ) reads downport/ and
+ * setup/setup.mjs from. The transpiler, open-abap-core and express-icf-shim
+ * stay the package's. Once a release with that commit is on npm, bump
+ * @abap2ui5/node-runtime and set ref back to null.
  *
  * The framework under test is the release in package.json, not abap2UI5's
  * main: bump @abap2ui5/node-runtime (and @abaplint/transpiler-cli to the
@@ -61,6 +74,12 @@ const CONFIG = {
   runtime: "@abap2ui5/node-runtime",
   // this repository's ABAP, relative to ROOT
   abap: "src",
+  // the framework's ABAP: null - the package's downport/; a commit - abap2UI5
+  // at that commit, downported here (see AHEAD OF THE RELEASE above)
+  framework: {
+    url: "https://github.com/abap2UI5/abap2UI5",
+    ref: "d0fac63bcac48e234d3ee47598ec6e42fa15b6ec",
+  },
 };
 
 function fail(message) {
@@ -79,13 +98,67 @@ try {
   fail(`${CONFIG.runtime} is not installed - run \`npm ci\` first`);
 }
 const built = manifest.abap2ui5 || {};
-const { transpile } = await import(`${CONFIG.runtime}/setup/transpile.mjs`);
+const { transpile, transpileConfig } = await import(`${CONFIG.runtime}/setup/transpile.mjs`);
 console.log(`${CONFIG.runtime} ${manifest.version} (abap2UI5 @ ${built.commit}, transpiler ${built.transpiler})`);
 
+const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
+
+function sh(command, args, cwd) {
+  // npm.cmd is a batch file, which Node spawns only through a shell
+  const r = spawnSync(command, args, { cwd, stdio: "inherit", shell: command === NPM && process.platform === "win32" });
+  if (r.status !== 0) fail(`\`${command} ${args.join(" ")}\` failed in ${path.relative(ROOT, cwd) || "."}`);
+}
+
+// abap2UI5 at one commit (or branch), downported - the package folder
+// transpileConfig( ) reads downport/ and setup/setup.mjs from
+function framework(url, ref) {
+  const dir = path.join(WORK, "abap2UI5");
+  if (!fs.existsSync(path.join(dir, ".git"))) {
+    fs.mkdirSync(dir, { recursive: true });
+    sh("git", ["init", "-q"], dir);
+  }
+  sh("git", ["fetch", "-q", "--depth", "1", url, ref], dir);
+  sh("git", ["checkout", "-q", "--force", "FETCH_HEAD"], dir);
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).stdout.trim();
+  console.log(`abap2UI5 @ ${head} (${ref}) instead of the package's downport/`);
+  // npm ci only when the lockfile changed - no install scripts, the
+  // downport needs abaplint and nothing that builds
+  const lock = fs.readFileSync(path.join(dir, "package-lock.json"), "utf8");
+  const stamp = path.join(dir, "node_modules", ".unit-lock");
+  if (!fs.existsSync(stamp) || fs.readFileSync(stamp, "utf8") !== lock) {
+    sh(NPM, ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], dir);
+    fs.writeFileSync(stamp, lock);
+  }
+  sh(NPM, ["run", "downport"], dir);
+  return path.join(dir, "node");
+}
+
 const output = path.join(WORK, "output");
-console.log(`\n== transpile: ${CONFIG.abap}/ with ${CONFIG.runtime}/downport`);
+const ref = process.env.UNIT_ABAP2UI5_REF || CONFIG.framework.ref;
 try {
-  transpile({ cwd: ROOT, abap: CONFIG.abap, output, unitTests: true, log: (line) => console.log(line) });
+  if (!ref || ref === "release") {
+    console.log(`\n== transpile: ${CONFIG.abap}/ with ${CONFIG.runtime}/downport`);
+    transpile({ cwd: ROOT, abap: CONFIG.abap, output, unitTests: true, log: (line) => console.log(line) });
+  } else {
+    console.log(`\n== abap2UI5 @ ${ref}: checkout and downport`);
+    const packageDir = framework(CONFIG.framework.url, ref);
+    console.log(`\n== transpile: ${CONFIG.abap}/ with ${path.relative(ROOT, packageDir)}/downport`);
+    // the libraries at the commits the package records - transpile( )
+    // checks them out where the config names them
+    const cache = path.join(ROOT, "node_modules", ".cache", "abap2ui5-node-runtime");
+    const config = transpileConfig({
+      cwd: ROOT,
+      abap: path.resolve(ROOT, CONFIG.abap),
+      output,
+      packageDir,
+      core: path.join(cache, "open-abap-core", built.openAbapCore),
+      shim: path.join(cache, "express-icf-shim", built.expressIcfShim),
+      unitTests: true,
+    });
+    const configFile = path.join(WORK, "abap_transpile.json");
+    fs.writeFileSync(configFile, JSON.stringify(config, null, 2) + "\n");
+    transpile({ cwd: ROOT, config: path.relative(ROOT, configFile), log: (line) => console.log(line) });
+  }
 } catch (e) {
   fail(`the transpile failed - ${e.message}`);
 }
