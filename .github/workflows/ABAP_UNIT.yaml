@@ -6,6 +6,9 @@ name: ABAP_UNIT
 # runs. The framework is not built here: it comes transpiled, with its
 # sources, as the npm package @abap2ui5/node-runtime (a devDependency), and
 # the script transpiles this repository's src/ with it.
+# While src/ is ahead of the npm release, unit.mjs takes the framework's
+# ABAP from the abap2UI5 commit CONFIG.framework.ref pins instead (checked
+# out and downported under .unit/abap2UI5, about a minute).
 
 on:
   push:

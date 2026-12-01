@@ -50,10 +50,13 @@ npm run check   # lint (standard), lint:cloud, rename
 npm run unit    # ABAP Unit on @abap2ui5/node-runtime
 ```
 
-The unit tests run against the PUBLISHED runtime of abap2UI5
-(`@abap2ui5/node-runtime` in package.json). Until a release is on npm, a
-change that follows abap2UI5 main can only be unit-tested against a locally
-packed runtime; say so in the PR.
+The unit tests run on the PUBLISHED runtime of abap2UI5
+(`@abap2ui5/node-runtime` in package.json) - its transpiler and libraries,
+and its framework ABAP unless `CONFIG.framework.ref` in `.github/scripts/unit.mjs`
+pins an abap2UI5 commit: then the framework is that commit, downported under
+`.unit/abap2UI5`. Pin one whenever `src/` calls what no npm release has yet
+(the lint reads abap2UI5 `main`, so lint and unit must agree); set it back to
+`null` with the bump to the release that contains it.
 
 ## Rules
 
