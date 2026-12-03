@@ -31,7 +31,7 @@ a pointer at it, nothing more. Human-facing docs: [README](README.md),
   another protocol number is refused with `PROTOCOL_MISMATCH`.
 - Its public methods (`start`, `resume`, `click`, `set_value`, `get_view`,
   `get_layers`, `get_actions`, `get_nav`, ...) are API for
-  [abap2UI5-addons/abap-agent-runtime](https://github.com/abap2UI5-addons/abap-agent-runtime),
+  [abap2UI5-addons/mcp-app-endpoint](https://github.com/abap2UI5-addons/mcp-app-endpoint),
   which pins this repository in its `.github/deps.json`. Change them only
   additively; run that repository's `npm run check` and `npm run unit` against
   your change before pushing.
