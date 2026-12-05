@@ -88,14 +88,13 @@
     "prefer_is_not": true,
     "avoid_use": {
       "define": true,
-      "endselect": true,
-      "execSQL": true,
-      "kernelCall": true,
-      "communication": true,
       "statics": true,
-      "systemCall": true,
       "defaultKey": true,
-      "break": true
+      "break": true,
+      "testSeams": true,
+      "describeLines": true,
+      "exportToMemory": true,
+      "exportToDatabase": true
     },
 
     // --- adopted from abap2UI5's rule set (zero findings when enabled) ---
@@ -142,7 +141,9 @@
       "insertReport": true,
       "insertTextpool": true,
       "kernelCall": true,
-      "systemCall": true
+      "systemCall": true,
+      "editorCallForReport": true,
+      "ignoreRAPQueryProvider": true
     },
     "description_empty": true,
     "dynpro_checks": true,
@@ -159,7 +160,8 @@
       "select": true,
       "try": true,
       "when": false,
-      "while": true
+      "while": true,
+      "loopAllowIfSubrc": true
     },
     "exit_or_check": true,
     "expand_macros": true,
@@ -271,7 +273,10 @@
     "prefer_returning_to_exporting": true,
     "prefer_xsdbool": true,
     "preferred_parameter_ignored": true,
-    "prefix_is_current_class": {"severity": "Warning"},
+    "prefix_is_current_class": {
+      "severity": "Error",
+      "omitMeInstanceCalls": true
+    },
     "reduce_procedural_code": true,
     "reduce_string_templates": true,
     "redundant_conversion": true,
@@ -332,16 +337,62 @@
       ]
     },
     "inline_packed_computation": true,
-    "is_assigned_in_loop": true,
+    "is_assigned_in_loop": {
+      "severity": "Error"
+    },
     "no_mandt_in_database_operations": true,
     "range_row_values": true,
     "redundant_cast": true,
     "smim_consistency": true,
     "sort_empty_key": true,
-    "subrc_after_assign": true,
+    "subrc_after_assign": {
+      "severity": "Error"
+    },
     // added 2026-11: newer abaplint rules that report nothing here
     "abapdoc_short_link": true,
     "boolean_flag_via_if": true,
-    "cast_via_generic_reference": true
+    "cast_via_generic_reference": true,
+    // Correctness rules abap2UI5 runs on its own code, added 2026-12 where they
+    // report nothing here (abaplint 2.120.125: 0 findings). The ones whose default
+    // severity is Warning are written as errors: a Warning never fails the run
+    "character_field_literal_blanks": {
+      "severity": "Error",
+      "searchPattern": true,
+      "concatenation": true
+    },
+    "field_symbol_never_assigned": true,
+    "inline_generic_source": true,
+    "loop_target_misuse": true,
+    "sequential_read_sorted": {
+      "severity": "Error"
+    },
+    "sort_required": {
+      "severity": "Error",
+      "binarySearch": true,
+      "adjacentDuplicates": true
+    },
+    "stale_subrc": {
+      "severity": "Error"
+    },
+    "suspicious_loop": {
+      "severity": "Error",
+      "unchangedCondition": true
+    },
+    "unit_test_assertions": {
+      "severity": "Error",
+      "cannotFail": true,
+      "assertStatement": true
+    },
+    "unhandled_classic_exception": {
+      "severity": "Error",
+      "missingOthers": true,
+      "missingExceptions": true,
+      "allowLiteralArguments": true,
+      "missingErrorMessage": false
+    },
+    "dynamic_where_empty": true,
+    "alias_never_reassigned": true,
+    "copy_chain": true,
+    "unnecessary_copy": true
   }
 }
