@@ -118,6 +118,7 @@ CLASS ltcl_frontend_simulator DEFINITION FINAL
     METHODS close_layer_locally       FOR TESTING.
     METHODS typed_errors              FOR TESTING.
     METHODS timer_tick                FOR TESTING.
+    METHODS view_rules_kept           FOR TESTING.
 
     "! The model delta of the last request as JSON - empty when it carried none.
     METHODS model_sent
@@ -143,6 +144,18 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     " an unbound reference restores the shipped store
     DATA li_default TYPE REF TO z2ui5_if_ui5_draft_store.
     z2ui5_cl_ui5_srv_draft=>set_instance( li_default ).
+
+  ENDMETHOD.
+
+  METHOD view_rules_kept.
+
+    " the example app keeps every view rule - and so does its popup
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+
+    DATA(lt_found) = lo_sim->check_view( ).
+    cl_abap_unit_assert=>assert_initial( act = lt_found
+                                         msg = concat_lines_of( table = lt_found
+                                                                sep   = ` | ` ) ).
 
   ENDMETHOD.
 

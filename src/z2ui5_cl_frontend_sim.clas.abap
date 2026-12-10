@@ -425,6 +425,19 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       RETURNING
         VALUE(result) TYPE ty_t_message.
 
+    "! The view rules of abap2UI5 on what the browser holds now - every open
+    "! layer (z2ui5_cl_frontend_view=&gt;check_xml( ), each line prefixed
+    "! with the layer) and the follow-up actions of the last response (V4).
+    "! Empty when every rule is kept - assert it after each step:
+    "!   cl_abap_unit_assert=&gt;assert_initial( sim-&gt;check_view( ) ).
+    "! @parameter check_items | abap_false leaves out V11 (an app whose table
+    "!                          rows carry inputs or presses on purpose)
+    METHODS check_view
+      IMPORTING
+        check_items   TYPE abap_bool DEFAULT abap_true
+      RETURNING
+        VALUE(result) TYPE string_table.
+
     "! The follow-up actions of the last response, in the order the frontend
     "! runs them.
     METHODS get_actions
@@ -1925,6 +1938,26 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     LOOP AT mt_message INTO DATA(ls_message) WHERE roundtrip = mv_roundtrip. "#EC CI_SORTSEQ
       INSERT ls_message INTO TABLE result.
     ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD check_view.
+
+    DATA lt_name TYPE string_table.
+
+    LOOP AT get_layers( ) INTO DATA(ls_layer).
+      DATA(lt_found) = z2ui5_cl_frontend_view=>check_xml( xml         = ls_layer-xml
+                                                                 check_items = check_items ).
+      LOOP AT lt_found INTO DATA(lv_found).
+        INSERT |{ ls_layer-layer }: { lv_found }| INTO TABLE result.
+      ENDLOOP.
+    ENDLOOP.
+
+    LOOP AT get_actions( ) INTO DATA(ls_action).
+      INSERT ls_action-name INTO TABLE lt_name.
+    ENDLOOP.
+    lt_found = z2ui5_cl_frontend_view=>check_actions( lt_name ).
+    INSERT LINES OF lt_found INTO TABLE result.
 
   ENDMETHOD.
 

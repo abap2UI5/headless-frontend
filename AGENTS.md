@@ -17,6 +17,7 @@ a pointer at it, nothing more. Human-facing docs: [README](README.md),
 |---|---|
 | `src/z2ui5_cl_frontend_sim.clas.abap` | the simulator: request building, response parsing (VIEWS / NAV / ACTIONS), layers, model |
 | `src/z2ui5_cl_frontend_sim.clas.testclasses.abap` | its tests, with an in-memory draft store double |
+| `src/z2ui5_cl_frontend_view.clas.abap` | the view rules (V1-V11) on view XML - `check_view( )` of the simulator runs them over every open layer |
 | `src/z2ui5_cl_frontend_{example,form,layers}.clas.abap` | example apps the tests drive |
 | `abaplint.jsonc`, `.github/abaplint/abap_{cloud,702}.jsonc` | the three lint configurations |
 | `.github/scripts/unit.mjs` | ABAP Unit on the transpiled abap2UI5 of `@abap2ui5/node-runtime` |
