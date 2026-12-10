@@ -120,6 +120,19 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       RETURNING
         VALUE(result) TYPE REF TO z2ui5_cl_frontend_sim.
 
+    "! Start an app instance the test prepared - a local test class, or an
+    "! app given a constructor parameter or an attribute before - in place of
+    "! a class name: the first roundtrip runs THIS instance (the app
+    "! parameter of z2ui5_cl_ui5_headless-&gt;request( )). Every later roundtrip
+    "! restores the app from its draft, as in the browser.
+    "! @parameter app    | The app instance to start.
+    "! @parameter result | The simulator instance, holding the first response.
+    CLASS-METHODS start_instance
+      IMPORTING
+        app           TYPE REF TO z2ui5_if_app
+      RETURNING
+        VALUE(result) TYPE REF TO z2ui5_cl_frontend_sim.
+
     "! Continue a draft-based session in a new instance - typically in a new
     "! request. The draft must exist for the current user; it does not for a
     "! sticky app (stateful sessions keep no draft), an expired id or another
@@ -552,7 +565,8 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
         route_draft TYPE clike        OPTIONAL
         timer       TYPE abap_bool    DEFAULT abap_false
         t_arg       TYPE string_table OPTIONAL
-        model       TYPE string       DEFAULT z2ui5_if_client=>cs_view-main.
+        model       TYPE string       DEFAULT z2ui5_if_client=>cs_view-main
+        app         TYPE REF TO z2ui5_if_app OPTIONAL.
 
     METHODS build_request
       IMPORTING
@@ -731,6 +745,15 @@ ENDCLASS.
 
 
 CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
+
+  METHOD start_instance.
+
+    " a first start without a class in the URL - the framework runs the
+    " instance it is handed
+    result = NEW #( ).
+    result->roundtrip( app = app ).
+
+  ENDMETHOD.
 
   METHOD start.
 
@@ -1270,7 +1293,8 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
       mo_tab = NEW #( ).
     ENDIF.
     TRY.
-        DATA(lv_response) = mo_tab->request( lv_request ).
+        DATA(lv_response) = mo_tab->request( body = lv_request
+                                             app  = app ).
       CATCH cx_root INTO DATA(lx).
         " the framework does not render app exceptions here (that is the
         " http handler's job) - surface the real text to the caller

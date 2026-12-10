@@ -70,6 +70,7 @@ See [ROADMAP.md](ROADMAP.md) for where it goes from here.
 | Method | Purpose |
 | --- | --- |
 | `start( app )` | Start an app — mirrors the browser's first POST with `?app_start=<class>` |
+| `start_instance( app )` | Start an app instance the test prepared — a local test class, or one given a constructor parameter — instead of a class name |
 | `resume( id state refresh )` | Continue a draft-based session from its draft id in a new instance — see below |
 | `set_value( name value layer )` | Queue a text value (what an input sends) into the delta of the next roundtrip |
 | `set_json( path json layer )` | Queue a raw JSON value at a model path — `true`, `42`, `["A","C"]`, `{"F":1}` — see [Typed edits](#typed-edits) |
