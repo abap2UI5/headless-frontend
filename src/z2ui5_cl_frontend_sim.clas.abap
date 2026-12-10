@@ -120,6 +120,19 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       RETURNING
         VALUE(result) TYPE REF TO z2ui5_cl_frontend_sim.
 
+    "! Start an app instance the test prepared - a local test class, or an
+    "! app given a constructor parameter or an attribute before - in place of
+    "! a class name: the first roundtrip runs THIS instance (the app
+    "! parameter of z2ui5_cl_ui5_headless-&gt;request( )). Every later roundtrip
+    "! restores the app from its draft, as in the browser.
+    "! @parameter app    | The app instance to start.
+    "! @parameter result | The simulator instance, holding the first response.
+    CLASS-METHODS start_instance
+      IMPORTING
+        app           TYPE REF TO z2ui5_if_app
+      RETURNING
+        VALUE(result) TYPE REF TO z2ui5_cl_frontend_sim.
+
     "! Continue a draft-based session in a new instance - typically in a new
     "! request. The draft must exist for the current user; it does not for a
     "! sticky app (stateful sessions keep no draft), an expired id or another
@@ -425,6 +438,19 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       RETURNING
         VALUE(result) TYPE ty_t_message.
 
+    "! The view rules of abap2UI5 on what the browser holds now - every open
+    "! layer (z2ui5_cl_frontend_view=&gt;check_xml( ), each line prefixed
+    "! with the layer) and the follow-up actions of the last response (V4).
+    "! Empty when every rule is kept - assert it after each step:
+    "!   cl_abap_unit_assert=&gt;assert_initial( sim-&gt;check_view( ) ).
+    "! @parameter check_items | abap_false leaves out V11 (an app whose table
+    "!                          rows carry inputs or presses on purpose)
+    METHODS check_view
+      IMPORTING
+        check_items   TYPE abap_bool DEFAULT abap_true
+      RETURNING
+        VALUE(result) TYPE string_table.
+
     "! The follow-up actions of the last response, in the order the frontend
     "! runs them.
     METHODS get_actions
@@ -539,7 +565,8 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
         route_draft TYPE clike        OPTIONAL
         timer       TYPE abap_bool    DEFAULT abap_false
         t_arg       TYPE string_table OPTIONAL
-        model       TYPE string       DEFAULT z2ui5_if_client=>cs_view-main.
+        model       TYPE string       DEFAULT z2ui5_if_client=>cs_view-main
+        app         TYPE REF TO z2ui5_if_app OPTIONAL.
 
     METHODS build_request
       IMPORTING
@@ -718,6 +745,15 @@ ENDCLASS.
 
 
 CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
+
+  METHOD start_instance.
+
+    " a first start without a class in the URL - the framework runs the
+    " instance it is handed
+    result = NEW #( ).
+    result->roundtrip( app = app ).
+
+  ENDMETHOD.
 
   METHOD start.
 
@@ -1257,7 +1293,8 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
       mo_tab = NEW #( ).
     ENDIF.
     TRY.
-        DATA(lv_response) = mo_tab->request( lv_request ).
+        DATA(lv_response) = mo_tab->request( body = lv_request
+                                             app  = app ).
       CATCH cx_root INTO DATA(lx).
         " the framework does not render app exceptions here (that is the
         " http handler's job) - surface the real text to the caller
@@ -1925,6 +1962,26 @@ CLASS z2ui5_cl_frontend_sim IMPLEMENTATION.
     LOOP AT mt_message INTO DATA(ls_message) WHERE roundtrip = mv_roundtrip. "#EC CI_SORTSEQ
       INSERT ls_message INTO TABLE result.
     ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD check_view.
+
+    DATA lt_name TYPE string_table.
+
+    LOOP AT get_layers( ) INTO DATA(ls_layer).
+      DATA(lt_found) = z2ui5_cl_frontend_view=>check_xml( xml         = ls_layer-xml
+                                                                 check_items = check_items ).
+      LOOP AT lt_found INTO DATA(lv_found).
+        INSERT |{ ls_layer-layer }: { lv_found }| INTO TABLE result.
+      ENDLOOP.
+    ENDLOOP.
+
+    LOOP AT get_actions( ) INTO DATA(ls_action).
+      INSERT ls_action-name INTO TABLE lt_name.
+    ENDLOOP.
+    lt_found = z2ui5_cl_frontend_view=>check_actions( lt_name ).
+    INSERT LINES OF lt_found INTO TABLE result.
 
   ENDMETHOD.
 

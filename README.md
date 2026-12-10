@@ -70,6 +70,7 @@ See [ROADMAP.md](ROADMAP.md) for where it goes from here.
 | Method | Purpose |
 | --- | --- |
 | `start( app )` | Start an app — mirrors the browser's first POST with `?app_start=<class>` |
+| `start_instance( app )` | Start an app instance the test prepared — a local test class, or one given a constructor parameter — instead of a class name |
 | `resume( id state refresh )` | Continue a draft-based session from its draft id in a new instance — see below |
 | `set_value( name value layer )` | Queue a text value (what an input sends) into the delta of the next roundtrip |
 | `set_json( path json layer )` | Queue a raw JSON value at a model path — `true`, `42`, `["A","C"]`, `{"F":1}` — see [Typed edits](#typed-edits) |
@@ -160,6 +161,26 @@ sim->set_bool( `MV_ACTIVE`
 | `get_roundtrip( )` | Number of roundtrips of this instance |
 | `get_response_json( )` | Raw response JSON of the last roundtrip |
 | `get_request_json( )` | Raw request JSON of the last roundtrip, with the model delta as it went out |
+
+### Checking the views
+
+`check_view( check_items )` answers what UI5 would refuse or render wrong in
+the open layers and the last response, one line per violation (empty when
+every rule is kept), so a test asserts it after each step:
+
+```abap
+cl_abap_unit_assert=>assert_initial( sim->check_view( ) ).
+```
+
+The rules are `z2ui5_cl_frontend_view`, usable on any view XML too
+(`check_xml( )`, `parse_xml( )`): V1 well-formed XML, V2 no empty enum
+property (`state`, `valueState`, `type`, ... - a plain binding renders an
+initial field as the empty string), V3 simple event arguments, V4 at most one
+`START_TIMER` per roundtrip (`check_actions( )`), V10 no raw JavaScript in a
+handler and no script in a `core:HTML`, V11 no input or event in a row
+template (`check_items = abap_false` leaves it out). They were
+`z2ui5_cl_ui5_test=>check_view( )` in abap2UI5 before its first release and
+live here, so the core carries no test tooling.
 
 ### Layers
 

@@ -73,6 +73,43 @@ CLASS ltd_draft_store IMPLEMENTATION.
 ENDCLASS.
 
 
+" A local app the test prepares: start_instance( ) runs it, its greeting
+" comes from the constructor
+CLASS ltcl_app_prepared DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES z2ui5_if_app.
+    DATA mv_greeting TYPE string.
+
+    METHODS constructor
+      IMPORTING
+        greeting TYPE string.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_prepared IMPLEMENTATION.
+
+  METHOD constructor.
+
+    mv_greeting = greeting.
+
+  ENDMETHOD.
+
+  METHOD z2ui5_if_app~main.
+
+    IF client->check_on_navigated( ) = abap_true.
+      client->view_display( |<mvc:View xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc"><Text text="{ mv_greeting }"/>| &&
+                            |<Button text="Go" press="{ client->_event( `GO` ) }"/></mvc:View>| ).
+    ELSEIF client->check_on_event( `GO` ) = abap_true.
+      client->message_toast_display( mv_greeting ).
+    ENDIF.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_frontend_simulator DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
 
@@ -118,6 +155,8 @@ CLASS ltcl_frontend_simulator DEFINITION FINAL
     METHODS close_layer_locally       FOR TESTING.
     METHODS typed_errors              FOR TESTING.
     METHODS timer_tick                FOR TESTING.
+    METHODS view_rules_kept           FOR TESTING.
+    METHODS start_prepared_instance   FOR TESTING.
 
     "! The model delta of the last request as JSON - empty when it carried none.
     METHODS model_sent
@@ -143,6 +182,32 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     " an unbound reference restores the shipped store
     DATA li_default TYPE REF TO z2ui5_if_ui5_draft_store.
     z2ui5_cl_ui5_srv_draft=>set_instance( li_default ).
+
+  ENDMETHOD.
+
+  METHOD start_prepared_instance.
+
+    " the instance the test built runs - and its attribute survives the
+    " draft into the next roundtrip
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start_instance( NEW ltcl_app_prepared( `Hello prepared` ) ).
+
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_sim->get_view( ) CS `Hello prepared` ) ).
+
+    lo_sim->click( `GO` ).
+    cl_abap_unit_assert=>assert_equals( exp = `Hello prepared`
+                                        act = lo_sim->get_message( ) ).
+
+  ENDMETHOD.
+
+  METHOD view_rules_kept.
+
+    " the example app keeps every view rule - and so does its popup
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+
+    DATA(lt_found) = lo_sim->check_view( ).
+    cl_abap_unit_assert=>assert_initial( act = lt_found
+                                         msg = concat_lines_of( table = lt_found
+                                                                sep   = ` | ` ) ).
 
   ENDMETHOD.
 
