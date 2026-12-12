@@ -16,10 +16,10 @@
 "!   MV_RESULT        - what the last event computed        ( _bind )
 "! Events: CHECK, KEYS, ORDER, ROWS - each writes MV_RESULT and shows it
 "! as a toast.
-CLASS z2ui5_cl_frontend_form DEFINITION PUBLIC.
+CLASS /z2ui5/cl_frontend_form DEFINITION PUBLIC.
 
   PUBLIC SECTION.
-    INTERFACES z2ui5_if_app.
+    INTERFACES /z2ui5/if_app.
 
     TYPES:
       BEGIN OF ty_s_pos,
@@ -57,7 +57,7 @@ CLASS z2ui5_cl_frontend_form DEFINITION PUBLIC.
     DATA mv_result TYPE string.
 
   PROTECTED SECTION.
-    DATA client TYPE REF TO z2ui5_if_client.
+    DATA client TYPE REF TO /z2ui5/if_client.
 
     METHODS on_event.
     METHODS view_display.
@@ -66,9 +66,9 @@ CLASS z2ui5_cl_frontend_form DEFINITION PUBLIC.
 ENDCLASS.
 
 
-CLASS z2ui5_cl_frontend_form IMPLEMENTATION.
+CLASS /z2ui5/cl_frontend_form IMPLEMENTATION.
 
-  METHOD z2ui5_if_app~main.
+  METHOD /z2ui5/if_app~main.
 
     me->client = client.
 
@@ -147,7 +147,7 @@ CLASS z2ui5_cl_frontend_form IMPLEMENTATION.
 
   METHOD view_display.
 
-    DATA(view) = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA(view) = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     view->ele( n = `View` ns = `mvc`
         )->a( n = `xmlns`      v = `sap.m`
