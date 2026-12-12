@@ -110,6 +110,160 @@ CLASS ltcl_app_prepared IMPLEMENTATION.
 ENDCLASS.
 
 
+" A popup app (the z2ui5_cl_pop_* shape): reached by nav_app_call( ), it
+" opens a dialog with a bound edit buffer; CLOSE sets its result and leaves,
+" Cancel leaves through a wire of _event_nav_app_leave( )
+CLASS ltcl_app_popup DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES z2ui5_if_app.
+    TYPES:
+      BEGIN OF ty_s_row,
+        name TYPE string,
+      END OF ty_s_row.
+    DATA ms_row TYPE ty_s_row.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_popup IMPLEMENTATION.
+
+  METHOD z2ui5_if_app~main.
+
+    IF client->check_on_init( ) = abap_true.
+      ms_row-name = `edit me`.
+      client->popup_display( |<Dialog><Input value="{ client->_bind( ms_row-name ) }"/>| &&
+                             |<Button text="Cancel" press="{ client->_event_nav_app_leave( ) }"/></Dialog>| ).
+    ELSEIF client->check_on_event( `CLOSE` ) = abap_true.
+      ms_row-name = `edited`.
+      client->popup_destroy( ).
+      client->nav_app_leave( client->get_app( client->get( )-s_draft-id_prev_app_stack ) ).
+    ENDIF.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+" The caller of the popup app: a table on its main view, a row click that
+" hands over, and on the way back the result read with get_app_prev( )
+CLASS ltcl_app_caller DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES z2ui5_if_app.
+    TYPES:
+      BEGIN OF ty_s_row,
+        name TYPE string,
+      END OF ty_s_row.
+    TYPES ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+    DATA mt_tab        TYPE ty_t_row.
+    DATA mv_from_popup TYPE string.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_caller IMPLEMENTATION.
+
+  METHOD z2ui5_if_app~main.
+
+    DATA lo_prev TYPE REF TO ltcl_app_popup.
+
+    IF client->check_on_init( ) = abap_true.
+      mt_tab = VALUE #( ( name = `one` ) ( name = `two` ) ).
+      client->view_display( |<mvc:View><Table items="{ client->_bind( mt_tab ) }"/></mvc:View>| ).
+    ELSEIF client->check_on_nav_back( ) = abap_true.
+      TRY.
+          lo_prev ?= client->get_app_prev( ).
+          mv_from_popup = lo_prev->ms_row-name.
+        CATCH cx_sy_move_cast_error ##NO_HANDLER.
+      ENDTRY.
+      client->view_display( |<mvc:View><Table items="{ client->_bind( mt_tab ) }"/>| &&
+                            |<Text text="{ client->_bind( mv_from_popup ) }"/></mvc:View>| ).
+    ELSEIF client->check_on_event( `ROW_SELECT` ) = abap_true.
+      client->nav_app_call( NEW ltcl_app_popup( ) ).
+    ENDIF.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+" A counter: COUNT counts, TIMER_ON arms a one-shot timer for TICK by a
+" START_TIMER follow-up action, STICKY switches to a stateful session
+CLASS ltcl_app_count DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES z2ui5_if_app.
+    DATA mv_count TYPE i.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_count IMPLEMENTATION.
+
+  METHOD z2ui5_if_app~main.
+
+    IF client->check_on_init( ) = abap_true.
+      client->view_display( |<mvc:View><Text text="{ client->_bind( mv_count ) }"/>| &&
+                            |<Button text="Count" press="{ client->_event( `COUNT` ) }"/></mvc:View>| ).
+      RETURN.
+    ENDIF.
+
+    CASE client->get_event( ).
+      WHEN `COUNT` OR `TICK`.
+        mv_count = mv_count + 1.
+      WHEN `TIMER_ON`.
+        client->follow_up_action( val   = client->cs_event-start_timer
+                                  t_arg = VALUE #( ( `TICK` ) ( `1000` ) ) ).
+      WHEN `STICKY`.
+        client->set_session_stateful( ).
+    ENDCASE.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+" A poll declared with client->timer_set( ) in check_on_init( ): the
+" framework arms it whenever the app gets the screen, as a repeating timer.
+" CALL hands the screen to the popup app, STOP ends the poll
+CLASS ltcl_app_poll DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES z2ui5_if_app.
+    DATA mv_count TYPE i.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_poll IMPLEMENTATION.
+
+  METHOD z2ui5_if_app~main.
+
+    IF client->check_on_init( ) = abap_true.
+      client->timer_set( event    = `REFRESH`
+                         delay_ms = 1000
+                         no_busy  = abap_true ).
+    ENDIF.
+    IF client->check_on_navigated( ) = abap_true.
+      client->view_display( |<mvc:View><Text text="{ client->_bind( mv_count ) }"/></mvc:View>| ).
+      RETURN.
+    ENDIF.
+
+    CASE client->get_event( ).
+      WHEN `REFRESH`.
+        mv_count = mv_count + 1.
+      WHEN `CALL`.
+        client->nav_app_call( NEW ltcl_app_popup( ) ).
+      WHEN `STOP`.
+        client->timer_stop( ).
+    ENDCASE.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_frontend_simulator DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
 
@@ -157,6 +311,12 @@ CLASS ltcl_frontend_simulator DEFINITION FINAL
     METHODS timer_tick                FOR TESTING.
     METHODS view_rules_kept           FOR TESTING.
     METHODS start_prepared_instance   FOR TESTING.
+    METHODS start_called_result       FOR TESTING.
+    METHODS leave_wired               FOR TESTING.
+    METHODS nav_call_and_back         FOR TESTING.
+    METHODS timer_one_shot            FOR TESTING.
+    METHODS timer_declared_repeats    FOR TESTING.
+    METHODS app_instance              FOR TESTING.
 
     "! The model delta of the last request as JSON - empty when it carried none.
     METHODS model_sent
@@ -1156,6 +1316,205 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     " a refused edit queues nothing
     lo_sim->click( `SUM` ).
     cl_abap_unit_assert=>assert_initial( model_sent( lo_sim ) ).
+
+  ENDMETHOD.
+
+  METHOD start_called_result.
+
+    " the popup app as the target of a call: it answers the first roundtrip,
+    " opens its dialog and finds a caller to go back to
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start_called( NEW ltcl_app_popup( ) ).
+
+    " (a CAST that fails is the assertion)
+    DATA(lo_popup) = CAST ltcl_app_popup( lo_sim->get_nav_called( ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_popup = lo_sim->get_app_instance( ) ) ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_left( ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_sim->get_popup( ) CS `<Dialog>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `edit me`
+                                        act = lo_sim->get_value( `MS_ROW/NAME` ) ).
+
+    " its leave goes back to the caller, and the instance that left is
+    " there with its result
+    lo_sim->click( `CLOSE` ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_popup( ) ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_called( ) ).
+    DATA(lo_left) = CAST ltcl_app_popup( lo_sim->get_nav_left( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `edited`
+                                        act = lo_left->ms_row-name ).
+    cl_abap_unit_assert=>assert_false( xsdbool( lo_sim->get_app_instance( ) = lo_left ) ).
+
+  ENDMETHOD.
+
+  METHOD leave_wired.
+
+    " Cancel is wired with _event_nav_app_leave( ) - leave( ) presses it,
+    " and the check finds the wire in the dialog
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start_called( NEW ltcl_app_popup( ) ).
+    lo_sim->set_check_events( )->leave( ).
+
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_popup( ) ).
+    DATA(lo_left) = CAST ltcl_app_popup( lo_sim->get_nav_left( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `edit me`
+                                        act = lo_left->ms_row-name ).
+
+    " a view without the wire cannot be left that way
+    TRY.
+        z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` )->set_check_events( )->leave( ).
+        cl_abap_unit_assert=>fail( `expected an error for a leave that is not wired` ).
+      CATCH z2ui5_cx_ui5_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx->get_text( ) CS `EVENT_NOT_WIRED` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD nav_call_and_back.
+
+    " a start that does not navigate, by class name ...
+    DATA(lo_layers) = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    cl_abap_unit_assert=>assert_not_bound( lo_layers->get_nav_called( ) ).
+    " ... and its nav_app_call( )
+    lo_layers->click( `NAV` ).
+    cl_abap_unit_assert=>assert_bound( lo_layers->get_nav_called( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Z2UI5_CL_FRONTEND_EXAMPLE`
+                                        act = lo_layers->get_app( ) ).
+
+    " the row click hands over to the popup app: it answers, its dialog
+    " opens over the caller's table
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start_instance( NEW ltcl_app_caller( ) ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_called( ) ).
+    lo_sim->click( `ROW_SELECT` ).
+    DATA(lo_popup) = CAST ltcl_app_popup( lo_sim->get_nav_called( ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_popup = lo_sim->get_app_instance( ) ) ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_left( ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_sim->get_popup( ) CS `/MS_ROW/NAME` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_sim->get_view( z2ui5_if_client=>cs_view-main ) CS `/MT_TAB` ) ).
+
+    " an event that stays in the app navigates nowhere
+    lo_sim->click( `NONE` ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_called( ) ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_left( ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_sim->get_popup( ) CS `/MS_ROW/NAME` ) ).
+
+    " the popup app leaves: the caller is back, reads the result itself and
+    " shows its table again
+    lo_sim->click( `CLOSE` ).
+    cl_abap_unit_assert=>assert_bound( CAST ltcl_app_caller( lo_sim->get_app_instance( ) ) ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_called( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `edited`
+                                        act = lo_sim->get_value( `MV_FROM_POPUP` ) ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_popup( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `one`
+                                        act = lo_sim->get_value( `MT_TAB/1/NAME` ) ).
+    " the app that left, as it answered before its leaving roundtrip - not
+    " start_called( ), so the result set right before the leave is not in it
+    DATA(lo_left) = CAST ltcl_app_popup( lo_sim->get_nav_left( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `edit me`
+                                        act = lo_left->ms_row-name ).
+
+  ENDMETHOD.
+
+  METHOD timer_one_shot.
+
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start_instance( NEW ltcl_app_count( ) ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_timer( ) ).
+    TRY.
+        lo_sim->tick( ).
+        cl_abap_unit_assert=>fail( `expected an error for a tick without a timer` ).
+      CATCH z2ui5_cx_ui5_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx->get_text( ) CS `TICK_NO_TIMER` ) ).
+    ENDTRY.
+
+    " a START_TIMER arms it ...
+    lo_sim->click( `TIMER_ON` ).
+    DATA(ls_timer) = lo_sim->get_timer( ).
+    cl_abap_unit_assert=>assert_equals( exp = `TICK`
+                                        act = ls_timer-event ).
+    cl_abap_unit_assert=>assert_equals( exp = 1000
+                                        act = ls_timer-delay_ms ).
+    cl_abap_unit_assert=>assert_false( ls_timer-repeat ).
+
+    " ... its tick is a roundtrip for its event, marked as a tick ...
+    lo_sim->tick( ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_sim->get_request_json( ) CS `"TIMER":true` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = CAST ltcl_app_count( lo_sim->get_app_instance( ) )->mv_count ).
+
+    " ... and a one-shot timer is spent by the roundtrip that did not arm it
+    " again
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_timer( ) ).
+    TRY.
+        lo_sim->tick( ).
+        cl_abap_unit_assert=>fail( `expected an error for a spent timer` ).
+      CATCH z2ui5_cx_ui5_util_error INTO lx.
+        cl_abap_unit_assert=>assert_true( xsdbool( lx->get_text( ) CS `TICK_NO_TIMER` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD timer_declared_repeats.
+
+    " client->timer_set( ): armed with the first display, repeating
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start_instance( NEW ltcl_app_poll( ) ).
+    DATA(ls_timer) = lo_sim->get_timer( ).
+    cl_abap_unit_assert=>assert_equals( exp = `REFRESH`
+                                        act = ls_timer-event ).
+    cl_abap_unit_assert=>assert_equals( exp = 1000
+                                        act = ls_timer-delay_ms ).
+    cl_abap_unit_assert=>assert_true( ls_timer-no_busy ).
+    cl_abap_unit_assert=>assert_true( ls_timer-repeat ).
+
+    " it keeps ticking - and a click in between does not end it
+    lo_sim->tick( )->tick( )->click( `NONE` ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = CAST ltcl_app_poll( lo_sim->get_app_instance( ) )->mv_count ).
+    cl_abap_unit_assert=>assert_equals( exp = `REFRESH`
+                                        act = lo_sim->get_timer( )-event ).
+
+    " the browser keeps it across requests: get_state( ) carries it
+    DATA(lo_resumed) = z2ui5_cl_frontend_sim=>resume( id    = lo_sim->get_id( )
+                                                      state = lo_sim->get_state( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `REFRESH`
+                                        act = lo_resumed->get_timer( )-event ).
+    lo_resumed->tick( ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = CAST ltcl_app_poll( lo_resumed->get_app_instance( ) )->mv_count ).
+
+    " a navigation ends it, the way back arms it again
+    lo_sim->click( `CALL` ).
+    cl_abap_unit_assert=>assert_bound( CAST ltcl_app_popup( lo_sim->get_nav_called( ) ) ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_timer( ) ).
+    lo_sim->click( `CLOSE` ).
+    cl_abap_unit_assert=>assert_bound( lo_sim->get_nav_left( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `REFRESH`
+                                        act = lo_sim->get_timer( )-event ).
+
+    " timer_stop( ) ends it
+    lo_sim->click( `STOP` ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_timer( ) ).
+
+  ENDMETHOD.
+
+  METHOD app_instance.
+
+    " the first roundtrip runs the instance the test prepared
+    DATA(lo_app) = NEW ltcl_app_count( ).
+    DATA(lo_sim) = z2ui5_cl_frontend_sim=>start_instance( lo_app ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_sim->get_app_instance( ) = lo_app ) ).
+
+    " a draft-based app is restored from its draft - a new instance
+    DATA(li_first) = lo_sim->click( `COUNT` )->get_app_instance( ).
+    cl_abap_unit_assert=>assert_false( xsdbool( li_first = lo_app ) ).
+    DATA(lv_id) = lo_sim->get_id( ).
+    DATA(li_sticky) = lo_sim->click( `STICKY` )->get_app_instance( ).
+    cl_abap_unit_assert=>assert_false( xsdbool( li_sticky = li_first ) ).
+
+    " a stateful one keeps it, as the session keeps the handler
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_sim->click( `COUNT` )->get_app_instance( ) = li_sticky ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = CAST ltcl_app_count( li_sticky )->mv_count ).
+
+    " a resumed instance has run no roundtrip yet
+    cl_abap_unit_assert=>assert_not_bound( z2ui5_cl_frontend_sim=>resume( lv_id )->get_app_instance( ) ).
 
   ENDMETHOD.
 
