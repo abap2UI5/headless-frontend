@@ -9,7 +9,7 @@
 "!
 "! after each step. Moved out of abap2UI5 (z2ui5_cl_ui5_test=&gt;check_view,
 "! never released) - the core keeps no test tooling of its own.
-CLASS z2ui5_cl_frontend_view DEFINITION PUBLIC CREATE PUBLIC.
+CLASS /z2ui5/cl_frontend_view DEFINITION PUBLIC CREATE PUBLIC.
 
   PUBLIC SECTION.
 
@@ -192,7 +192,7 @@ CLASS z2ui5_cl_frontend_view DEFINITION PUBLIC CREATE PUBLIC.
 ENDCLASS.
 
 
-CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
+CLASS /z2ui5/cl_frontend_view IMPLEMENTATION.
 
   METHOD check_xml.
 
@@ -204,7 +204,7 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
     ENDIF.
     TRY.
         lt_node = parse_xml( xml ).
-      CATCH z2ui5_cx_ui5_util_error INTO DATA(x).
+      CATCH /z2ui5/cx_ui5_util_error INTO DATA(x).
         INSERT |V1 the XML is not well-formed: { x->get_text( ) }| INTO TABLE result.
         RETURN.
     ENDTRY.
@@ -263,7 +263,7 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
           INSERT lv_index INTO TABLE lt_open.
         ENDDO.
       CATCH cx_root INTO DATA(x).
-        RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error
+        RAISE EXCEPTION TYPE /z2ui5/cx_ui5_util_error
           EXPORTING val = x.
     ENDTRY.
 
@@ -605,7 +605,7 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
   METHOD check_actions.
 
     DATA(lv_timers) = 0.
-    LOOP AT t_action TRANSPORTING NO FIELDS WHERE table_line = z2ui5_if_client=>cs_event-start_timer. "#EC CI_SORTSEQ
+    LOOP AT t_action TRANSPORTING NO FIELDS WHERE table_line = /z2ui5/if_client=>cs_event-start_timer. "#EC CI_SORTSEQ
       lv_timers = lv_timers + 1.
     ENDLOOP.
     IF lv_timers > 1.

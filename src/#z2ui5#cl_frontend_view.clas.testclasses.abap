@@ -51,7 +51,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `<Link text="{NAME}" href="{URL}"/></cells></ColumnListItem></items></Table>`
         && c_close.
 
-    DATA(lt_found) = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    DATA(lt_found) = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_initial( act = lt_found
                                          msg = concat_lines_of( table = lt_found
                                                                 sep   = ` | ` ) ).
@@ -60,7 +60,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
 
   METHOD test_not_well_formed.
 
-    DATA(lt_found) = z2ui5_cl_frontend_view=>check_xml( c_open && `<Button text="x">` && c_close ).
+    DATA(lt_found) = /z2ui5/cl_frontend_view=>check_xml( c_open && `<Button text="x">` && c_close ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_found ) ).
@@ -82,7 +82,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `<Switch state="{/ON}"/>`
         && c_close.
 
-    DATA(lt_found) = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    DATA(lt_found) = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V2` )
@@ -102,7 +102,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `<core:HTML content="&lt;script&gt;alert(1)&lt;/script&gt;"/>`
         && c_close.
 
-    DATA(lt_found) = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    DATA(lt_found) = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_equals( exp = 4
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V10` )
@@ -121,7 +121,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `<Button press=".eB([], 'x')"/>`
         && c_close.
 
-    DATA(lt_found) = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    DATA(lt_found) = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V3` )
@@ -141,20 +141,20 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `</table:template></table:Column></table:columns></table:Table>`
         && c_close.
 
-    DATA(lt_found) = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    DATA(lt_found) = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V11` )
                                         msg = concat_lines_of( table = lt_found
                                                                sep   = ` | ` ) ).
-    cl_abap_unit_assert=>assert_initial( z2ui5_cl_frontend_view=>check_xml( xml         = lv_xml
+    cl_abap_unit_assert=>assert_initial( /z2ui5/cl_frontend_view=>check_xml( xml         = lv_xml
                                                                        check_items = abap_false ) ).
 
   ENDMETHOD.
 
   METHOD test_parse_xml.
 
-    DATA(lt_node) = z2ui5_cl_frontend_view=>parse_xml(
+    DATA(lt_node) = /z2ui5/cl_frontend_view=>parse_xml(
         `<mvc:View xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc"><Button id="btnGo" text="Go"/></mvc:View>` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
@@ -174,16 +174,16 @@ CLASS ltcl_view_check IMPLEMENTATION.
 
   METHOD test_check_actions.
 
-    DATA(lt_found) = z2ui5_cl_frontend_view=>check_actions(
-        VALUE #( ( z2ui5_if_client=>cs_event-start_timer )
+    DATA(lt_found) = /z2ui5/cl_frontend_view=>check_actions(
+        VALUE #( ( /z2ui5/if_client=>cs_event-start_timer )
                  ( `MESSAGE_TOAST` )
-                 ( z2ui5_if_client=>cs_event-start_timer ) ) ).
+                 ( /z2ui5/if_client=>cs_event-start_timer ) ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V4` ) ).
-    cl_abap_unit_assert=>assert_initial( z2ui5_cl_frontend_view=>check_actions(
-        VALUE #( ( z2ui5_if_client=>cs_event-start_timer ) ) ) ).
+    cl_abap_unit_assert=>assert_initial( /z2ui5/cl_frontend_view=>check_actions(
+        VALUE #( ( /z2ui5/if_client=>cs_event-start_timer ) ) ) ).
 
   ENDMETHOD.
 

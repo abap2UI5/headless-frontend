@@ -16,10 +16,10 @@
 "! Events: POPUP_OPEN, POPUP_CONFIRM, POPUP_CANCEL, POPOVER_OPEN,
 "! POPOVER_CLOSE, NEST_SHOW, NEST_HIDE, FOCUS, BOX, SUM, ROW, REFRESH,
 "! APP_STATE, STICKY, NAV.
-CLASS z2ui5_cl_frontend_layers DEFINITION PUBLIC.
+CLASS /z2ui5/cl_frontend_layers DEFINITION PUBLIC.
 
   PUBLIC SECTION.
-    INTERFACES z2ui5_if_app.
+    INTERFACES /z2ui5/if_app.
 
     TYPES:
       BEGIN OF ty_s_item,
@@ -35,7 +35,7 @@ CLASS z2ui5_cl_frontend_layers DEFINITION PUBLIC.
     DATA mv_selected   TYPE string.
 
   PROTECTED SECTION.
-    DATA client TYPE REF TO z2ui5_if_client.
+    DATA client TYPE REF TO /z2ui5/if_client.
 
     METHODS on_event.
     METHODS view_display.
@@ -47,9 +47,9 @@ CLASS z2ui5_cl_frontend_layers DEFINITION PUBLIC.
 ENDCLASS.
 
 
-CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
+CLASS /z2ui5/cl_frontend_layers IMPLEMENTATION.
 
-  METHOD z2ui5_if_app~main.
+  METHOD /z2ui5/if_app~main.
 
     me->client = client.
 
@@ -125,7 +125,7 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
         client->set_session_stateful( ).
 
       WHEN `NAV`.
-        client->nav_app_call( NEW z2ui5_cl_frontend_example( ) ).
+        client->nav_app_call( NEW /z2ui5/cl_frontend_example( ) ).
 
     ENDCASE.
 
@@ -134,7 +134,7 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
 
   METHOD view_display.
 
-    DATA(view) = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA(view) = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     view->ele( n = `View` ns = `mvc`
         )->a( n = `xmlns`     v = `sap.m`
@@ -212,7 +212,7 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
 
   METHOD popup_display.
 
-    DATA(popup) = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA(popup) = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     popup->ele( n = `FragmentDefinition` ns = `core`
         )->a( n = `xmlns`      v = `sap.m`
@@ -244,7 +244,7 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
 
   METHOD popover_display.
 
-    DATA(popover) = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA(popover) = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     popover->ele( n = `FragmentDefinition` ns = `core`
         )->a( n = `xmlns`      v = `sap.m`
@@ -267,7 +267,7 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
 
   METHOD nest_display.
 
-    DATA(nest) = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA(nest) = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     nest->ele( n = `View` ns = `mvc`
         )->a( n = `xmlns`     v = `sap.m`
