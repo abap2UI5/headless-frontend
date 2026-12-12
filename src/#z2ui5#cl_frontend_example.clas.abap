@@ -11,16 +11,16 @@
 "!   MV_GREETING - the output text      ( _bind )
 "!   GREET       - build+show greeting  ( _event )
 "!   CLEAR       - reset both fields    ( _event )
-CLASS z2ui5_cl_frontend_example DEFINITION PUBLIC.
+CLASS /z2ui5/cl_frontend_example DEFINITION PUBLIC.
 
   PUBLIC SECTION.
-    INTERFACES z2ui5_if_app.
+    INTERFACES /z2ui5/if_app.
 
     DATA mv_name     TYPE string.
     DATA mv_greeting TYPE string.
 
   PROTECTED SECTION.
-    DATA client TYPE REF TO z2ui5_if_client.
+    DATA client TYPE REF TO /z2ui5/if_client.
 
     METHODS view_display.
 
@@ -28,9 +28,9 @@ CLASS z2ui5_cl_frontend_example DEFINITION PUBLIC.
 ENDCLASS.
 
 
-CLASS z2ui5_cl_frontend_example IMPLEMENTATION.
+CLASS /z2ui5/cl_frontend_example IMPLEMENTATION.
 
-  METHOD z2ui5_if_app~main.
+  METHOD /z2ui5/if_app~main.
 
     me->client = client.
 
@@ -57,8 +57,8 @@ CLASS z2ui5_cl_frontend_example IMPLEMENTATION.
 
   METHOD view_display.
 
-    DATA view TYPE REF TO z2ui5_cl_ui5_view_builder.
-    view = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA view TYPE REF TO /z2ui5/cl_ui5_view_builder.
+    view = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     view->ele( n = `View` ns = `mvc`
         )->a( n = `xmlns`     v = `sap.m`

@@ -9,7 +9,7 @@
 "!
 "! after each step. Moved out of abap2UI5 (z2ui5_cl_ui5_test=&gt;check_view,
 "! never released) - the core keeps no test tooling of its own.
-CLASS z2ui5_cl_frontend_view DEFINITION PUBLIC CREATE PUBLIC.
+CLASS /z2ui5/cl_frontend_view DEFINITION PUBLIC CREATE PUBLIC.
 
   PUBLIC SECTION.
 
@@ -192,13 +192,13 @@ CLASS z2ui5_cl_frontend_view DEFINITION PUBLIC CREATE PUBLIC.
 ENDCLASS.
 
 
-CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
+CLASS /z2ui5/cl_frontend_view IMPLEMENTATION.
 
   METHOD check_xml.
 
     DATA lt_node TYPE ty_t_view_node.
     DATA lt_found TYPE string_table.
-        DATA x TYPE REF TO z2ui5_cx_ui5_util_error.
+        DATA x TYPE REF TO /z2ui5/cx_ui5_util_error.
         DATA temp15 LIKE LINE OF result.
     DATA ls_node LIKE LINE OF lt_node.
 
@@ -207,7 +207,7 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
     ENDIF.
     TRY.
         lt_node = parse_xml( xml ).
-      CATCH z2ui5_cx_ui5_util_error INTO x.
+      CATCH /z2ui5/cx_ui5_util_error INTO x.
         temp15 = |V1 the XML is not well-formed: { x->get_text( ) }|.
         INSERT temp15 INTO TABLE result.
         RETURN.
@@ -244,7 +244,7 @@ DATA lt_open TYPE temp1.
             DATA temp18 LIKE sy-tabix.
             DATA temp2 TYPE xsdboolean.
           DATA temp19 TYPE REF TO if_sxml_open_element.
-          DATA ls_node TYPE z2ui5_cl_frontend_view=>ty_s_view_node.
+          DATA ls_node TYPE /z2ui5/cl_frontend_view=>ty_s_view_node.
         DATA x TYPE REF TO cx_root.
 
     TRY.
@@ -286,7 +286,7 @@ OR <ls_parent>-name = `rowSettingsTemplate` ).
           INSERT lv_index INTO TABLE lt_open.
         ENDDO.
       CATCH cx_root INTO x.
-        RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error
+        RAISE EXCEPTION TYPE /z2ui5/cx_ui5_util_error
           EXPORTING val = x.
     ENDTRY.
 
@@ -713,7 +713,7 @@ len = 1 ) = `'` ).
     DATA lv_timers TYPE i.
       DATA temp39 LIKE LINE OF result.
     lv_timers = 0.
-    LOOP AT t_action TRANSPORTING NO FIELDS WHERE table_line = z2ui5_if_client=>cs_event-start_timer. "#EC CI_SORTSEQ
+    LOOP AT t_action TRANSPORTING NO FIELDS WHERE table_line = /z2ui5/if_client=>cs_event-start_timer. "#EC CI_SORTSEQ
       lv_timers = lv_timers + 1.
     ENDLOOP.
     IF lv_timers > 1.

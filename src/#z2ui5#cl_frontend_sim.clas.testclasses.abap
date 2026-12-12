@@ -6,9 +6,9 @@
 CLASS ltd_draft_store DEFINITION FINAL FOR TESTING.
 
   PUBLIC SECTION.
-    INTERFACES z2ui5_if_ui5_draft_store.
+    INTERFACES /z2ui5/if_ui5_draft_store.
 
-    TYPES temp1_d2ae6e4954 TYPE STANDARD TABLE OF z2ui5_if_ui5_draft_store=>ty_s_db WITH DEFAULT KEY.
+    TYPES temp1_d2ae6e4954 TYPE STANDARD TABLE OF /z2ui5/if_ui5_draft_store=>ty_s_db WITH DEFAULT KEY.
 DATA mt_db TYPE temp1_d2ae6e4954.
 
 ENDCLASS.
@@ -16,16 +16,16 @@ ENDCLASS.
 
 CLASS ltd_draft_store IMPLEMENTATION.
 
-  METHOD z2ui5_if_ui5_draft_store~count_entries.
+  METHOD /z2ui5/if_ui5_draft_store~count_entries.
     result = lines( mt_db ).
   ENDMETHOD.
 
-  METHOD z2ui5_if_ui5_draft_store~count_entries_total.
+  METHOD /z2ui5/if_ui5_draft_store~count_entries_total.
     result = lines( mt_db ).
   ENDMETHOD.
 
-  METHOD z2ui5_if_ui5_draft_store~create.
-    DATA temp1 TYPE z2ui5_if_ui5_draft_store=>ty_s_db.
+  METHOD /z2ui5/if_ui5_draft_store~create.
+    DATA temp1 TYPE /z2ui5/if_ui5_draft_store=>ty_s_db.
 
     DELETE mt_db WHERE id = draft-id.
     CLEAR temp1.
@@ -38,20 +38,20 @@ CLASS ltd_draft_store IMPLEMENTATION.
 
   ENDMETHOD.
 
-  METHOD z2ui5_if_ui5_draft_store~read_draft.
+  METHOD /z2ui5/if_ui5_draft_store~read_draft.
 
     READ TABLE mt_db INTO result WITH KEY id = id. "#EC CI_SORTSEQ
     IF sy-subrc <> 0.
-      RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error
+      RAISE EXCEPTION TYPE /z2ui5/cx_ui5_util_error
         EXPORTING val = `NO_DRAFT_ENTRY_OF_PREVIOUS_REQUEST_FOUND`.
     ENDIF.
 
   ENDMETHOD.
 
-  METHOD z2ui5_if_ui5_draft_store~read_info.
+  METHOD /z2ui5/if_ui5_draft_store~read_info.
 
-    DATA ls_db TYPE z2ui5_if_ui5_draft_store=>ty_s_db.
-    ls_db = z2ui5_if_ui5_draft_store~read_draft( id ).
+    DATA ls_db TYPE /z2ui5/if_ui5_draft_store=>ty_s_db.
+    ls_db = /z2ui5/if_ui5_draft_store~read_draft( id ).
     CLEAR result.
     result-id = ls_db-id.
     result-id_prev = ls_db-id_prev.
@@ -60,7 +60,7 @@ CLASS ltd_draft_store IMPLEMENTATION.
 
   ENDMETHOD.
 
-  METHOD z2ui5_if_ui5_draft_store~check_exists.
+  METHOD /z2ui5/if_ui5_draft_store~check_exists.
     DATA temp2 LIKE sy-subrc.
     DATA temp1 TYPE xsdboolean.
     READ TABLE mt_db WITH KEY id = id TRANSPORTING NO FIELDS.
@@ -69,15 +69,15 @@ CLASS ltd_draft_store IMPLEMENTATION.
     result = temp1. "#EC CI_SORTSEQ
   ENDMETHOD.
 
-  METHOD z2ui5_if_ui5_draft_store~cleanup.
+  METHOD /z2ui5/if_ui5_draft_store~cleanup.
     " nothing expires within a test
   ENDMETHOD.
 
-  METHOD z2ui5_if_ui5_draft_store~prune_chain.
+  METHOD /z2ui5/if_ui5_draft_store~prune_chain.
     " every draft is kept - a test may resume any of them
   ENDMETHOD.
 
-  METHOD z2ui5_if_ui5_draft_store~touch.
+  METHOD /z2ui5/if_ui5_draft_store~touch.
     " nothing expires within a test, so there is no age to renew
   ENDMETHOD.
 
@@ -89,7 +89,7 @@ ENDCLASS.
 CLASS ltcl_app_prepared DEFINITION FINAL FOR TESTING.
 
   PUBLIC SECTION.
-    INTERFACES z2ui5_if_app.
+    INTERFACES /z2ui5/if_app.
     DATA mv_greeting TYPE string.
 
     METHODS constructor
@@ -107,7 +107,7 @@ CLASS ltcl_app_prepared IMPLEMENTATION.
 
   ENDMETHOD.
 
-  METHOD z2ui5_if_app~main.
+  METHOD /z2ui5/if_app~main.
 
     IF client->check_on_navigated( ) = abap_true.
       client->view_display( |<mvc:View xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc"><Text text="{ mv_greeting }"/>| &&
@@ -172,7 +172,7 @@ CLASS ltcl_frontend_simulator DEFINITION FINAL
     "! The model delta of the last request as JSON - empty when it carried none.
     METHODS model_sent
       IMPORTING
-        sim           TYPE REF TO z2ui5_cl_frontend_sim
+        sim           TYPE REF TO /z2ui5/cl_frontend_sim
         path          TYPE string DEFAULT ``
       RETURNING
         VALUE(result) TYPE string.
@@ -184,15 +184,15 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD setup.
 
     CREATE OBJECT mo_store.
-    z2ui5_cl_ui5_srv_draft=>set_instance( mo_store ).
+    /z2ui5/cl_ui5_srv_draft=>set_instance( mo_store ).
 
   ENDMETHOD.
 
   METHOD teardown.
 
     " an unbound reference restores the shipped store
-    DATA li_default TYPE REF TO z2ui5_if_ui5_draft_store.
-    z2ui5_cl_ui5_srv_draft=>set_instance( li_default ).
+    DATA li_default TYPE REF TO /z2ui5/if_ui5_draft_store.
+    /z2ui5/cl_ui5_srv_draft=>set_instance( li_default ).
 
   ENDMETHOD.
 
@@ -200,11 +200,11 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     " the instance the test built runs - and its attribute survives the
     " draft into the next roundtrip
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp1 TYPE REF TO ltcl_app_prepared.
     DATA temp2 TYPE xsdboolean.
     CREATE OBJECT temp1 TYPE ltcl_app_prepared EXPORTING GREETING = `Hello prepared`.
-    lo_sim = z2ui5_cl_frontend_sim=>start_instance( temp1 ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start_instance( temp1 ).
 
     temp2 = boolc( lo_sim->get_view( ) CS `Hello prepared` ).
     cl_abap_unit_assert=>assert_true( temp2 ).
@@ -218,9 +218,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD view_rules_kept.
 
     " the example app keeps every view rule - and so does its popup
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lt_found TYPE string_table.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
 
     lt_found = lo_sim->check_view( ).
     cl_abap_unit_assert=>assert_initial( act = lt_found
@@ -231,10 +231,10 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD start_renders_view.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp3 TYPE xsdboolean.
     DATA temp4 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
 
     " a draft id was minted (would be sent back on the next request)
     cl_abap_unit_assert=>assert_not_initial( lo_sim->get_id( ) ).
@@ -252,8 +252,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD input_and_click.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
 
     lo_sim->set_value( name  = `MV_NAME`
                        value = `World` ).
@@ -272,7 +272,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD fluent_chaining.
 
     DATA lv_msg TYPE string.
-    lv_msg = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE`
+    lv_msg = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE`
         )->set_value( name  = `MV_NAME`
                       value = `Bob`
         )->click( `GREET`
@@ -285,8 +285,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD clear_event.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
 
     lo_sim->set_value( name  = `MV_NAME`
                        value = `World` ).
@@ -303,9 +303,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     " a wrong app name must surface as a framework error, not a dump
     TRY.
-        z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_APP_DOES_NOT_EXIST` ).
+        /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_APP_DOES_NOT_EXIST` ).
         cl_abap_unit_assert=>fail( `expected an error for an unknown app` ).
-      CATCH z2ui5_cx_ui5_util_error ##NO_HANDLER.
+      CATCH /z2ui5/cx_ui5_util_error ##NO_HANDLER.
     ENDTRY.
 
   ENDMETHOD.
@@ -314,14 +314,14 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     " the example app is not sticky: every roundtrip persists a draft, and
     " the next one restores the app from it - through the in-memory store
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_first TYPE string.
     DATA temp5 TYPE xsdboolean.
     DATA temp1 LIKE sy-subrc.
     DATA lv_second TYPE string.
-    DATA ls_db TYPE z2ui5_if_ui5_draft_store=>ty_s_db.
+    DATA ls_db TYPE /z2ui5/if_ui5_draft_store=>ty_s_db.
     DATA temp3 TYPE string.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     lv_first = lo_sim->get_id( ).
     READ TABLE mo_store->mt_db WITH KEY id = lv_first TRANSPORTING NO FIELDS.
     temp1 = sy-subrc.
@@ -345,8 +345,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD messages_kept.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    DATA lt_all TYPE z2ui5_cl_frontend_sim=>ty_t_message.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA lt_all TYPE /z2ui5/cl_frontend_sim=>ty_t_message.
     FIELD-SYMBOLS <temp4> LIKE LINE OF lt_all.
     DATA temp5 LIKE sy-tabix.
     FIELD-SYMBOLS <temp6> LIKE LINE OF lt_all.
@@ -355,7 +355,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     DATA temp9 LIKE sy-tabix.
     FIELD-SYMBOLS <temp10> LIKE LINE OF lt_all.
     DATA temp11 LIKE sy-tabix.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
 
     lo_sim->set_value( name  = `MV_NAME`
                        value = `A` ).
@@ -412,8 +412,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD message_box_severity.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    DATA lt_msg TYPE z2ui5_cl_frontend_sim=>ty_t_message.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA lt_msg TYPE /z2ui5/cl_frontend_sim=>ty_t_message.
     FIELD-SYMBOLS <temp12> LIKE LINE OF lt_msg.
     DATA temp13 LIKE sy-tabix.
     FIELD-SYMBOLS <temp14> LIKE LINE OF lt_msg.
@@ -422,7 +422,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     DATA temp17 LIKE sy-tabix.
     FIELD-SYMBOLS <temp18> LIKE LINE OF lt_msg.
     DATA temp19 LIKE sy-tabix.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->click( `BOX` ).
 
     lt_msg = lo_sim->get_messages( abap_true ).
@@ -468,10 +468,10 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD popup_flow.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp6 TYPE xsdboolean.
     DATA temp7 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->set_value( name  = `MV_NAME`
                        value = `Ann` ).
     lo_sim->click( `POPUP_OPEN` ).
@@ -505,8 +505,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD popup_cancel.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->set_value( name  = `MV_NAME`
                        value = `Ann` ).
     lo_sim->click( `POPUP_OPEN` ).
@@ -522,11 +522,11 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD popover_anchor.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp8 TYPE xsdboolean.
-    DATA lt_layer TYPE z2ui5_cl_frontend_sim=>ty_t_layer.
-    DATA ls_layer TYPE z2ui5_cl_frontend_sim=>ty_s_layer.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    DATA lt_layer TYPE /z2ui5/cl_frontend_sim=>ty_t_layer.
+    DATA ls_layer TYPE /z2ui5/cl_frontend_sim=>ty_s_layer.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->click( `POPOVER_OPEN` ).
 
     cl_abap_unit_assert=>assert_equals( exp = `POPOVER`
@@ -548,8 +548,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD nested_view.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    DATA lt_layer TYPE z2ui5_cl_frontend_sim=>ty_t_layer.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA lt_layer TYPE /z2ui5/cl_frontend_sim=>ty_t_layer.
     FIELD-SYMBOLS <temp20> LIKE LINE OF lt_layer.
     DATA temp21 LIKE sy-tabix.
     FIELD-SYMBOLS <temp22> LIKE LINE OF lt_layer.
@@ -558,7 +558,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     DATA temp25 LIKE sy-tabix.
     FIELD-SYMBOLS <temp2> LIKE LINE OF lt_layer.
     DATA temp3 LIKE sy-tabix.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->set_value( name  = `MV_NAME`
                        value = `Nest` ).
     lo_sim->click( `NEST_SHOW` ).
@@ -614,8 +614,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD main_display_closes_popup.
 
     " a new MAIN view is a new screen - the frontend takes open dialogs down
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->click( `NEST_SHOW` ).
     lo_sim->click( `POPUP_OPEN` ).
     lo_sim->click( `REFRESH` ).
@@ -629,9 +629,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD app_switch.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp9 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     cl_abap_unit_assert=>assert_equals( exp = `Z2UI5_CL_FRONTEND_LAYERS`
                                         act = lo_sim->get_app( ) ).
     lo_sim->click( `POPUP_OPEN` ).
@@ -654,8 +654,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD follow_up_action.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    DATA lt_action TYPE z2ui5_cl_frontend_sim=>ty_t_action.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA lt_action TYPE /z2ui5/cl_frontend_sim=>ty_t_action.
     FIELD-SYMBOLS <temp26> LIKE LINE OF lt_action.
     DATA temp27 LIKE sy-tabix.
     FIELD-SYMBOLS <temp28> LIKE LINE OF lt_action.
@@ -667,7 +667,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     DATA temp10 TYPE xsdboolean.
     FIELD-SYMBOLS <temp32> LIKE LINE OF lt_action.
     DATA temp33 LIKE sy-tabix.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->click( `FOCUS` ).
 
     lt_action = lo_sim->get_actions( ).
@@ -720,8 +720,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD nav_app_state.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     cl_abap_unit_assert=>assert_false( lo_sim->get_nav( )-set_app_state_active ).
 
     lo_sim->click( `APP_STATE` ).
@@ -735,8 +735,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD table_cell_delta.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->set_cell( table  = `MT_ITEM`
                       row    = 2
                       column = `QTY`
@@ -753,9 +753,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD row_event_arg.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp34 TYPE string_table.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     CLEAR temp34.
     INSERT `Bananas` INTO TABLE temp34.
     lo_sim->click( event = `ROW`
@@ -768,9 +768,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD events_wired.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp36 TYPE string_table.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
 
     cl_abap_unit_assert=>assert_true( lo_sim->check_event_exists( `POPUP_OPEN` ) ).
     cl_abap_unit_assert=>assert_true( lo_sim->check_event_exists( `ROW` ) ).
@@ -795,9 +795,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD ids_in_view.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp38 TYPE string_table.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
 
     " the ids the app wrote into its main view, in view order, each once
     CLEAR temp38.
@@ -821,16 +821,16 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD strict_click.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-        DATA lx TYPE REF TO z2ui5_cx_ui5_util_error.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+        DATA lx TYPE REF TO /z2ui5/cx_ui5_util_error.
         DATA temp11 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE`
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE`
         )->set_check_events( ).
 
     TRY.
         lo_sim->click( `NOT_WIRED` ).
         cl_abap_unit_assert=>fail( `expected an error for an event that is not wired` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp11 = boolc( lx->get_text( ) CS `GREET` ).
         cl_abap_unit_assert=>assert_true( temp11 ).
     ENDTRY.
@@ -849,11 +849,11 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD resume_with_state.
 
     " request 1: start, open the popup, hand over id and state
-    DATA lo_first TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_first TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_id TYPE string.
     DATA lv_state TYPE string.
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_first = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_first = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_first->set_value( name  = `MV_NAME`
                          value = `Res` ).
     lo_first->click( `POPUP_OPEN` ).
@@ -861,7 +861,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     lv_state = lo_first->get_state( ).
 
     " request 2: a new instance continues where the first one stopped
-    lo_sim = z2ui5_cl_frontend_sim=>resume( id    = lv_id
+    lo_sim = /z2ui5/cl_frontend_sim=>resume( id    = lv_id
                                                         state = lv_state ).
     cl_abap_unit_assert=>assert_equals( exp = lv_id
                                         act = lo_sim->get_id( ) ).
@@ -886,15 +886,15 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD resume_without_state.
 
-    DATA lo_first TYPE REF TO z2ui5_cl_frontend_sim.
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_first = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    DATA lo_first TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_first = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     lo_first->set_value( name  = `MV_NAME`
                          value = `Draft` ).
     lo_first->click( `GREET` ).
 
     " the draft knows the app and its model, not the view
-    lo_sim = z2ui5_cl_frontend_sim=>resume( lo_first->get_id( ) ).
+    lo_sim = /z2ui5/cl_frontend_sim=>resume( lo_first->get_id( ) ).
     cl_abap_unit_assert=>assert_equals( exp = `Z2UI5_CL_FRONTEND_EXAMPLE`
                                         act = lo_sim->get_app( ) ).
     cl_abap_unit_assert=>assert_equals( exp = `Hello Draft!`
@@ -912,14 +912,14 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD resume_refresh.
 
-    DATA lo_first TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_first TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_id TYPE string.
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp12 TYPE xsdboolean.
     DATA lv_request TYPE string.
     DATA temp13 TYPE xsdboolean.
     DATA temp14 TYPE xsdboolean.
-    lo_first = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    lo_first = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     lo_first->set_value( name  = `MV_NAME`
                          value = `Reload` ).
     lo_first->click( `GREET` ).
@@ -927,7 +927,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     " the reload of a routed app: the draft is restored, check_on_navigated
     " re-displays the view - under a new draft id
-    lo_sim = z2ui5_cl_frontend_sim=>resume( id      = lv_id
+    lo_sim = /z2ui5/cl_frontend_sim=>resume( id      = lv_id
                                                         refresh = abap_true ).
     temp12 = boolc( lo_sim->get_view( ) CS `Greet` ).
     cl_abap_unit_assert=>assert_true( temp12 ).
@@ -949,12 +949,12 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD timer_tick.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp15 TYPE xsdboolean.
     DATA lv_id TYPE string.
     DATA temp16 TYPE xsdboolean.
     DATA temp17 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
 
     " a tick says it is one (S_FRONT.TIMER); one that leaves the app as the
     " draft it continued is answered with that draft's id. The first tick
@@ -982,29 +982,29 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD resume_errors.
-        DATA lx TYPE REF TO z2ui5_cx_ui5_util_error.
+        DATA lx TYPE REF TO /z2ui5/cx_ui5_util_error.
         DATA temp18 TYPE xsdboolean.
-    DATA lo_first TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_first TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_state TYPE string.
         DATA temp19 TYPE xsdboolean.
 
     TRY.
-        z2ui5_cl_frontend_sim=>resume( `00000000000000000000000000000000` ).
+        /z2ui5/cl_frontend_sim=>resume( `00000000000000000000000000000000` ).
         cl_abap_unit_assert=>fail( `expected an error for an unknown draft` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp18 = boolc( lx->get_text( ) CS `RESUME_NO_DRAFT` ).
         cl_abap_unit_assert=>assert_true( temp18 ).
     ENDTRY.
 
     " a state of an older roundtrip does not fit the current draft
-    lo_first = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    lo_first = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     lv_state = lo_first->get_state( ).
     lo_first->click( `CLEAR` ).
     TRY.
-        z2ui5_cl_frontend_sim=>resume( id    = lo_first->get_id( )
+        /z2ui5/cl_frontend_sim=>resume( id    = lo_first->get_id( )
                                              state = lv_state ).
         cl_abap_unit_assert=>fail( `expected an error for a stale state` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp19 = boolc( lx->get_text( ) CS `RESUME_STATE_STALE` ).
         cl_abap_unit_assert=>assert_true( temp19 ).
     ENDTRY.
@@ -1013,12 +1013,12 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD sticky_session.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp20 TYPE xsdboolean.
     DATA temp2 LIKE sy-subrc.
-        DATA lx TYPE REF TO z2ui5_cx_ui5_util_error.
+        DATA lx TYPE REF TO /z2ui5/cx_ui5_util_error.
         DATA temp21 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     cl_abap_unit_assert=>assert_false( lo_sim->is_sticky( ) ).
     lo_sim->click( `STICKY` ).
     cl_abap_unit_assert=>assert_true( lo_sim->is_sticky( ) ).
@@ -1038,9 +1038,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     " ... and cannot be resumed in another one
     TRY.
-        z2ui5_cl_frontend_sim=>resume( lo_sim->get_id( ) ).
+        /z2ui5/cl_frontend_sim=>resume( lo_sim->get_id( ) ).
         cl_abap_unit_assert=>fail( `expected an error for a sticky session` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp21 = boolc( lx->get_text( ) CS `sticky` ).
         cl_abap_unit_assert=>assert_true( temp21 ).
     ENDTRY.
@@ -1048,12 +1048,12 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD model_sent.
-        DATA lo_req TYPE REF TO z2ui5_cl_ui5_ajs.
-        DATA lo_model TYPE REF TO z2ui5_if_ui5_ajs.
+        DATA lo_req TYPE REF TO /z2ui5/cl_ui5_ajs.
+        DATA lo_model TYPE REF TO /z2ui5/if_ui5_ajs.
         DATA lx TYPE REF TO cx_root.
 
     TRY.
-        lo_req = z2ui5_cl_ui5_ajs=>parse( sim->get_request_json( ) ).
+        lo_req = /z2ui5/cl_ui5_ajs=>parse( sim->get_request_json( ) ).
         lo_model = lo_req->slice( |/value/MODEL{ path }| ).
         IF lo_model IS BOUND.
           result = lo_model->stringify( ).
@@ -1066,8 +1066,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD typed_bool.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
 
     " a CheckBox sends a boolean, the core turns it into abap_true
     lo_sim->set_bool( `MV_ACTIVE` )->click( `CHECK` ).
@@ -1089,8 +1089,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD typed_multichoice.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
 
     " MultiComboBox selectedKeys: an array, sent as the whole attribute
     lo_sim->set_json( path = `MT_KEY`
@@ -1118,13 +1118,13 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD structure_with_table.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_sent TYPE string.
     DATA temp22 TYPE xsdboolean.
     DATA temp23 TYPE xsdboolean.
     DATA temp24 TYPE xsdboolean.
     DATA temp25 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
 
     " a field of a structure: the whole structure goes out, its table with it
     lo_sim->set_value( name  = `MS_ORDER/NAME`
@@ -1167,8 +1167,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD row_selection.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
 
     " a MultiSelect table writes its selection into the column its items
     " bind selected to - boolean cells, one row delta with the typed row
@@ -1200,8 +1200,8 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD nested_table_delta.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_FORM` ).
 
     " a cell of a table inside a table row: one __delta level per table
     lo_sim->set_json( path = `MT_ROW/2/T_SUB/1/QTY`
@@ -1215,9 +1215,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD delta_rules.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp26 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
 
     " a whole table queued next to a cell of it carries the cell - it wins,
     " in either order (Lib.buildDeltaFromPaths)
@@ -1281,12 +1281,12 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD edits_per_layer.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-        DATA lx TYPE REF TO z2ui5_cx_ui5_util_error.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+        DATA lx TYPE REF TO /z2ui5/cx_ui5_util_error.
         DATA temp27 TYPE xsdboolean.
         DATA temp28 TYPE xsdboolean.
         DATA temp29 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->click( `POPOVER_OPEN` ).
 
     " typed into the popover's own model - an event of the main view does
@@ -1322,7 +1322,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
         lo_sim->click( event = `SUM`
                        layer = `MAIN` ).
         cl_abap_unit_assert=>fail( `expected an error for an event behind a dialog` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp27 = boolc( lx->get_text( ) CS `EVENT_NOT_REACHABLE` ).
         cl_abap_unit_assert=>assert_true( temp27 ).
     ENDTRY.
@@ -1332,7 +1332,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
                            value = `X`
                            layer = `POPOVER` ).
         cl_abap_unit_assert=>fail( `expected an error for a layer that is not open` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp28 = boolc( lx->get_text( ) CS `LAYER_NOT_OPEN` ).
         cl_abap_unit_assert=>assert_true( temp28 ).
     ENDTRY.
@@ -1342,7 +1342,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
                            value = `X`
                            layer = `DIALOG` ).
         cl_abap_unit_assert=>fail( `expected an error for an unknown layer` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp29 = boolc( lx->get_text( ) CS `LAYER_UNKNOWN` ).
         cl_abap_unit_assert=>assert_true( temp29 ).
     ENDTRY.
@@ -1351,13 +1351,13 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD close_layer_locally.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_roundtrip TYPE i.
-    DATA lo_next TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_next TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp30 TYPE xsdboolean.
-        DATA lx TYPE REF TO z2ui5_cx_ui5_util_error.
+        DATA lx TYPE REF TO /z2ui5/cx_ui5_util_error.
         DATA temp31 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->click( `POPUP_OPEN` ).
     lo_sim->set_value( name  = `MV_POPUP_TEXT`
                        value = `Lost` ).
@@ -1372,7 +1372,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     cl_abap_unit_assert=>assert_initial( lo_sim->get_popup( ) ).
 
     " ... and the state handed to the next request says so
-    lo_next = z2ui5_cl_frontend_sim=>resume( id    = lo_sim->get_id( )
+    lo_next = /z2ui5/cl_frontend_sim=>resume( id    = lo_sim->get_id( )
                                                          state = lo_sim->get_state( ) ).
     cl_abap_unit_assert=>assert_equals( exp = `MAIN`
                                         act = lo_next->get_layer( ) ).
@@ -1394,7 +1394,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     TRY.
         lo_sim->close_layer( `DIALOG` ).
         cl_abap_unit_assert=>fail( `expected an error for an unknown layer` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp31 = boolc( lx->get_text( ) CS `LAYER_UNKNOWN` ).
         cl_abap_unit_assert=>assert_true( temp31 ).
     ENDTRY.
@@ -1403,15 +1403,15 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   METHOD typed_errors.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA temp32 TYPE xsdboolean.
-        DATA lx TYPE REF TO z2ui5_cx_ui5_util_error.
+        DATA lx TYPE REF TO /z2ui5/cx_ui5_util_error.
         DATA temp33 TYPE xsdboolean.
         DATA temp34 TYPE xsdboolean.
         DATA temp35 TYPE xsdboolean.
         DATA temp36 TYPE xsdboolean.
         DATA temp37 TYPE xsdboolean.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     temp32 = boolc( lo_sim->get_request_json( ) CS `app_start=Z2UI5_CL_FRONTEND_LAYERS` ).
     cl_abap_unit_assert=>assert_true( temp32 ).
 
@@ -1419,7 +1419,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
         lo_sim->set_json( path = `MV_NAME`
                           json = `not json` ).
         cl_abap_unit_assert=>fail( `expected an error for a value that is no JSON` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp33 = boolc( lx->get_text( ) CS `SET_JSON_INVALID` ).
         cl_abap_unit_assert=>assert_true( temp33 ).
     ENDTRY.
@@ -1428,7 +1428,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
         lo_sim->set_json( path = `MV_NAME`
                           json = `1,"MV_TOTAL":2` ).
         cl_abap_unit_assert=>fail( `expected an error for more than one value` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp34 = boolc( lx->get_text( ) CS `SET_JSON_INVALID` ).
         cl_abap_unit_assert=>assert_true( temp34 ).
     ENDTRY.
@@ -1437,7 +1437,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
         lo_sim->set_json( path = `/`
                           json = `1` ).
         cl_abap_unit_assert=>fail( `expected an error for an empty path` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp35 = boolc( lx->get_text( ) CS `SET_PATH_EMPTY` ).
         cl_abap_unit_assert=>assert_true( temp35 ).
     ENDTRY.
@@ -1447,7 +1447,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
                          row   = 1
                          json  = `[1]` ).
         cl_abap_unit_assert=>fail( `expected an error for a row that is no object` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp36 = boolc( lx->get_text( ) CS `SET_ROW_NO_OBJECT` ).
         cl_abap_unit_assert=>assert_true( temp36 ).
     ENDTRY.
@@ -1457,7 +1457,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
                          row   = 0
                          json  = `{"QTY":1}` ).
         cl_abap_unit_assert=>fail( `expected an error for row 0` ).
-      CATCH z2ui5_cx_ui5_util_error INTO lx.
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
         temp37 = boolc( lx->get_text( ) CS `SET_CELL_ROW_INVALID` ).
         cl_abap_unit_assert=>assert_true( temp37 ).
     ENDTRY.
@@ -1485,7 +1485,7 @@ CLASS ltcl_frontend_simulator_db DEFINITION FINAL
 
     METHODS track
       IMPORTING
-        sim TYPE REF TO z2ui5_cl_frontend_sim.
+        sim TYPE REF TO /z2ui5/cl_frontend_sim.
 
     METHODS marker_insert.
 
@@ -1511,7 +1511,7 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
       INSERT mv_marker_id INTO TABLE mt_id.
     ENDIF.
     LOOP AT mt_id INTO lv_id.
-      DELETE FROM z2ui5_t_01 WHERE id = lv_id.
+      DELETE FROM /z2ui5/t_01 WHERE id = lv_id.
     ENDLOOP.
     COMMIT WORK.
 
@@ -1522,25 +1522,25 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD marker_insert.
-    DATA temp40 TYPE z2ui5_t_01.
+    DATA temp40 TYPE /z2ui5/t_01.
     DATA ls_db LIKE temp40.
 
     " an uncommitted row in the caller's LUW - what the framework's rollback
     " bracket around main( ) must discard in the draft path
-    mv_marker_id = z2ui5_cl_ui5_util_context=>uuid_get_c32( ).
+    mv_marker_id = /z2ui5/cl_ui5_util_context=>uuid_get_c32( ).
     CLEAR temp40.
     temp40-id = mv_marker_id.
     temp40-data = `simulator rollback marker`.
     ls_db = temp40.
-    INSERT z2ui5_t_01 FROM ls_db.
+    INSERT /z2ui5/t_01 FROM ls_db.
 
   ENDMETHOD.
 
   METHOD marker_exists.
 
-    DATA lv_id TYPE z2ui5_t_01-id.
+    DATA lv_id TYPE /z2ui5/t_01-id.
     DATA temp38 TYPE xsdboolean.
-    SELECT SINGLE id FROM z2ui5_t_01 INTO lv_id
+    SELECT SINGLE id FROM /z2ui5/t_01 INTO lv_id
       WHERE id = mv_marker_id.
     temp38 = boolc( sy-subrc = 0 AND lv_id IS NOT INITIAL ).
     result = temp38.
@@ -1549,13 +1549,13 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
 
   METHOD draft_persisted.
 
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_id TYPE string.
-    DATA lv_prev TYPE z2ui5_t_01-id_prev.
+    DATA lv_prev TYPE /z2ui5/t_01-id_prev.
     DATA temp41 TYPE string.
     FIELD-SYMBOLS <temp6> LIKE LINE OF mt_id.
     DATA temp7 LIKE sy-tabix.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     track( lo_sim ).
     lo_sim->set_value( name  = `MV_NAME`
                        value = `Db` ).
@@ -1566,7 +1566,7 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
                                         act = lo_sim->get_message( ) ).
 
     lv_id = lo_sim->get_id( ).
-    SELECT SINGLE id_prev FROM z2ui5_t_01 INTO lv_prev
+    SELECT SINGLE id_prev FROM /z2ui5/t_01 INTO lv_prev
       WHERE id = lv_id.
     cl_abap_unit_assert=>assert_subrc( ).
     temp41 = lv_prev.
@@ -1585,8 +1585,8 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
 
     " start( ) itself commits (draft cleanup + save), so the marker is
     " written afterwards - the click must roll it back before main( ) runs
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     track( lo_sim ).
     marker_insert( ).
     cl_abap_unit_assert=>assert_true( marker_exists( ) ).
@@ -1601,8 +1601,8 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
   METHOD sticky_skips_rollback.
 
     " a sticky app keeps its handler and its LUW - no rollback, no save
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_sim = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     track( lo_sim ).
     lo_sim->click( `STICKY` ).
     track( lo_sim ).
@@ -1618,11 +1618,11 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
   METHOD resume_across_requests.
 
     " request 1
-    DATA lo_first TYPE REF TO z2ui5_cl_frontend_sim.
+    DATA lo_first TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_id TYPE string.
     DATA lv_state TYPE string.
-    DATA lo_sim TYPE REF TO z2ui5_cl_frontend_sim.
-    lo_first = z2ui5_cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    lo_first = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     track( lo_first ).
     lo_first->set_value( name  = `MV_NAME`
                          value = `Persisted` ).
@@ -1633,7 +1633,7 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
     CLEAR lo_first.
 
     " request 2 - nothing but the id and the state survived
-    lo_sim = z2ui5_cl_frontend_sim=>resume( id    = lv_id
+    lo_sim = /z2ui5/cl_frontend_sim=>resume( id    = lv_id
                                                         state = lv_state ).
     lo_sim->click( `GREET` ).
     track( lo_sim ).

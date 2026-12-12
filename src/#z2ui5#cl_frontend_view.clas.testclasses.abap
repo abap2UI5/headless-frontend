@@ -54,7 +54,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `<Link text="{NAME}" href="{URL}"/></cells></ColumnListItem></items></Table>`
         && c_close.
 
-    lt_found = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    lt_found = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_initial( act = lt_found
                                          msg = concat_lines_of( table = lt_found
                                                                 sep   = ` | ` ) ).
@@ -64,7 +64,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
   METHOD test_not_well_formed.
 
     DATA lt_found TYPE string_table.
-    lt_found = z2ui5_cl_frontend_view=>check_xml( c_open && `<Button text="x">` && c_close ).
+    lt_found = /z2ui5/cl_frontend_view=>check_xml( c_open && `<Button text="x">` && c_close ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_found ) ).
@@ -88,7 +88,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `<Switch state="{/ON}"/>`
         && c_close.
 
-    lt_found = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    lt_found = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V2` )
@@ -110,7 +110,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `<core:HTML content="&lt;script&gt;alert(1)&lt;/script&gt;"/>`
         && c_close.
 
-    lt_found = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    lt_found = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_equals( exp = 4
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V10` )
@@ -131,7 +131,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `<Button press=".eB([], 'x')"/>`
         && c_close.
 
-    lt_found = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    lt_found = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V3` )
@@ -153,20 +153,20 @@ CLASS ltcl_view_check IMPLEMENTATION.
         && `</table:template></table:Column></table:columns></table:Table>`
         && c_close.
 
-    lt_found = z2ui5_cl_frontend_view=>check_xml( lv_xml ).
+    lt_found = /z2ui5/cl_frontend_view=>check_xml( lv_xml ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V11` )
                                         msg = concat_lines_of( table = lt_found
                                                                sep   = ` | ` ) ).
-    cl_abap_unit_assert=>assert_initial( z2ui5_cl_frontend_view=>check_xml( xml         = lv_xml
+    cl_abap_unit_assert=>assert_initial( /z2ui5/cl_frontend_view=>check_xml( xml         = lv_xml
                                                                        check_items = abap_false ) ).
 
   ENDMETHOD.
 
   METHOD test_parse_xml.
 
-    DATA lt_node TYPE z2ui5_cl_frontend_view=>ty_t_view_node.
+    DATA lt_node TYPE /z2ui5/cl_frontend_view=>ty_t_view_node.
     FIELD-SYMBOLS <temp1> LIKE LINE OF lt_node.
     DATA temp2 LIKE sy-tabix.
     FIELD-SYMBOLS <temp3> LIKE LINE OF lt_node.
@@ -177,7 +177,7 @@ CLASS ltcl_view_check IMPLEMENTATION.
     DATA temp8 LIKE sy-tabix.
     FIELD-SYMBOLS <temp9> LIKE LINE OF lt_node.
     DATA temp10 LIKE sy-tabix.
-    lt_node = z2ui5_cl_frontend_view=>parse_xml(
+    lt_node = /z2ui5/cl_frontend_view=>parse_xml(
         `<mvc:View xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc"><Button id="btnGo" text="Go"/></mvc:View>` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
@@ -231,18 +231,18 @@ CLASS ltcl_view_check IMPLEMENTATION.
     DATA lt_found TYPE string_table.
     DATA temp13 TYPE string_table.
     CLEAR temp11.
-    INSERT z2ui5_if_client=>cs_event-start_timer INTO TABLE temp11.
+    INSERT /z2ui5/if_client=>cs_event-start_timer INTO TABLE temp11.
     INSERT `MESSAGE_TOAST` INTO TABLE temp11.
-    INSERT z2ui5_if_client=>cs_event-start_timer INTO TABLE temp11.
-    lt_found = z2ui5_cl_frontend_view=>check_actions(
+    INSERT /z2ui5/if_client=>cs_event-start_timer INTO TABLE temp11.
+    lt_found = /z2ui5/cl_frontend_view=>check_actions(
         temp11 ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = count_rule( t_line = lt_found
                                                           rule   = `V4` ) ).
     CLEAR temp13.
-    INSERT z2ui5_if_client=>cs_event-start_timer INTO TABLE temp13.
-    cl_abap_unit_assert=>assert_initial( z2ui5_cl_frontend_view=>check_actions(
+    INSERT /z2ui5/if_client=>cs_event-start_timer INTO TABLE temp13.
+    cl_abap_unit_assert=>assert_initial( /z2ui5/cl_frontend_view=>check_actions(
         temp13 ) ).
 
   ENDMETHOD.

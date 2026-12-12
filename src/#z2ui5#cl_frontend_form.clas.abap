@@ -16,10 +16,10 @@
 "!   MV_RESULT        - what the last event computed        ( _bind )
 "! Events: CHECK, KEYS, ORDER, ROWS - each writes MV_RESULT and shows it
 "! as a toast.
-CLASS z2ui5_cl_frontend_form DEFINITION PUBLIC.
+CLASS /z2ui5/cl_frontend_form DEFINITION PUBLIC.
 
   PUBLIC SECTION.
-    INTERFACES z2ui5_if_app.
+    INTERFACES /z2ui5/if_app.
 
     TYPES:
       BEGIN OF ty_s_pos,
@@ -57,7 +57,7 @@ CLASS z2ui5_cl_frontend_form DEFINITION PUBLIC.
     DATA mv_result TYPE string.
 
   PROTECTED SECTION.
-    DATA client TYPE REF TO z2ui5_if_client.
+    DATA client TYPE REF TO /z2ui5/if_client.
 
     METHODS on_event.
     METHODS view_display.
@@ -66,18 +66,18 @@ CLASS z2ui5_cl_frontend_form DEFINITION PUBLIC.
 ENDCLASS.
 
 
-CLASS z2ui5_cl_frontend_form IMPLEMENTATION.
+CLASS /z2ui5/cl_frontend_form IMPLEMENTATION.
 
-  METHOD z2ui5_if_app~main.
-      DATA temp3 TYPE z2ui5_cl_frontend_form=>ty_t_pos.
+  METHOD /z2ui5/if_app~main.
+      DATA temp3 TYPE /z2ui5/cl_frontend_form=>ty_t_pos.
       DATA temp4 LIKE LINE OF temp3.
-      DATA temp1 TYPE z2ui5_cl_frontend_form=>ty_t_row.
+      DATA temp1 TYPE /z2ui5/cl_frontend_form=>ty_t_row.
       DATA temp2 LIKE LINE OF temp1.
-      DATA temp5 TYPE z2ui5_cl_frontend_form=>ty_t_pos.
+      DATA temp5 TYPE /z2ui5/cl_frontend_form=>ty_t_pos.
       DATA temp6 LIKE LINE OF temp5.
-      DATA temp7 TYPE z2ui5_cl_frontend_form=>ty_t_pos.
+      DATA temp7 TYPE /z2ui5/cl_frontend_form=>ty_t_pos.
       DATA temp8 LIKE LINE OF temp7.
-      DATA temp9 TYPE z2ui5_cl_frontend_form=>ty_t_pos.
+      DATA temp9 TYPE /z2ui5/cl_frontend_form=>ty_t_pos.
       DATA temp10 LIKE LINE OF temp9.
 
     me->client = client.
@@ -208,8 +208,8 @@ sep = `,` ).
 
   METHOD view_display.
 
-    DATA view TYPE REF TO z2ui5_cl_ui5_view_builder.
-    view = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA view TYPE REF TO /z2ui5/cl_ui5_view_builder.
+    view = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     view->ele( n = `View` ns = `mvc`
         )->a( n = `xmlns`      v = `sap.m`

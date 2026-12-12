@@ -16,10 +16,10 @@
 "! Events: POPUP_OPEN, POPUP_CONFIRM, POPUP_CANCEL, POPOVER_OPEN,
 "! POPOVER_CLOSE, NEST_SHOW, NEST_HIDE, FOCUS, BOX, SUM, ROW, REFRESH,
 "! APP_STATE, STICKY, NAV.
-CLASS z2ui5_cl_frontend_layers DEFINITION PUBLIC.
+CLASS /z2ui5/cl_frontend_layers DEFINITION PUBLIC.
 
   PUBLIC SECTION.
-    INTERFACES z2ui5_if_app.
+    INTERFACES /z2ui5/if_app.
 
     TYPES:
       BEGIN OF ty_s_item,
@@ -35,7 +35,7 @@ CLASS z2ui5_cl_frontend_layers DEFINITION PUBLIC.
     DATA mv_selected   TYPE string.
 
   PROTECTED SECTION.
-    DATA client TYPE REF TO z2ui5_if_client.
+    DATA client TYPE REF TO /z2ui5/if_client.
 
     METHODS on_event.
     METHODS view_display.
@@ -47,10 +47,10 @@ CLASS z2ui5_cl_frontend_layers DEFINITION PUBLIC.
 ENDCLASS.
 
 
-CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
+CLASS /z2ui5/cl_frontend_layers IMPLEMENTATION.
 
-  METHOD z2ui5_if_app~main.
-      DATA temp1 TYPE z2ui5_cl_frontend_layers=>ty_t_item.
+  METHOD /z2ui5/if_app~main.
+      DATA temp1 TYPE /z2ui5/cl_frontend_layers=>ty_t_item.
       DATA temp2 LIKE LINE OF temp1.
 
     me->client = client.
@@ -81,7 +81,7 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
   METHOD on_event.
         DATA temp3 TYPE string_table.
         DATA ls_item LIKE LINE OF mt_item.
-        DATA temp5 TYPE REF TO z2ui5_cl_frontend_example.
+        DATA temp5 TYPE REF TO /z2ui5/cl_frontend_example.
 
     CASE client->get_event( ).
 
@@ -140,7 +140,7 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
         client->set_session_stateful( ).
 
       WHEN `NAV`.
-        CREATE OBJECT temp5 TYPE z2ui5_cl_frontend_example.
+        CREATE OBJECT temp5 TYPE /z2ui5/cl_frontend_example.
         client->nav_app_call( temp5 ).
 
     ENDCASE.
@@ -150,9 +150,9 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
 
   METHOD view_display.
 
-    DATA view TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA view TYPE REF TO /z2ui5/cl_ui5_view_builder.
     DATA temp6 TYPE string_table.
-    view = z2ui5_cl_ui5_view_builder=>factory( ).
+    view = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     CLEAR temp6.
     INSERT `${NAME}` INTO TABLE temp6.
@@ -232,8 +232,8 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
 
   METHOD popup_display.
 
-    DATA popup TYPE REF TO z2ui5_cl_ui5_view_builder.
-    popup = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA popup TYPE REF TO /z2ui5/cl_ui5_view_builder.
+    popup = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     popup->ele( n = `FragmentDefinition` ns = `core`
         )->a( n = `xmlns`      v = `sap.m`
@@ -265,8 +265,8 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
 
   METHOD popover_display.
 
-    DATA popover TYPE REF TO z2ui5_cl_ui5_view_builder.
-    popover = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA popover TYPE REF TO /z2ui5/cl_ui5_view_builder.
+    popover = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     popover->ele( n = `FragmentDefinition` ns = `core`
         )->a( n = `xmlns`      v = `sap.m`
@@ -289,8 +289,8 @@ CLASS z2ui5_cl_frontend_layers IMPLEMENTATION.
 
   METHOD nest_display.
 
-    DATA nest TYPE REF TO z2ui5_cl_ui5_view_builder.
-    nest = z2ui5_cl_ui5_view_builder=>factory( ).
+    DATA nest TYPE REF TO /z2ui5/cl_ui5_view_builder.
+    nest = /z2ui5/cl_ui5_view_builder=>factory( ).
 
     nest->ele( n = `View` ns = `mvc`
         )->a( n = `xmlns`     v = `sap.m`
