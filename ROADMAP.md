@@ -156,6 +156,31 @@ drives apps over MCP: every tool call is a separate HTTP request.
 
 ---
 
+## Stage 3c — Parity with `z2ui5_cl_ui5_test` — **done**
+
+abap2UI5 deprecated its app test harness `z2ui5_cl_ui5_test`
+([abap2UI5#3185](https://github.com/abap2UI5/abap2UI5/issues/3185)): app
+tests are this repository's job. What the harness had and the simulator did
+not is here now, on the released API only:
+
+- `start_called( )` starts an app as the target of a `nav_app_call( )`,
+  behind a caller of the simulator's own that reads the returning instance
+  with `get_app_prev( )`.
+- `get_nav_called( )` / `get_nav_left( )` tell where the last roundtrip went,
+  read off the response (the teardown of the standalone layers every hop
+  sends) and the app instance (`z2ui5_if_app->id_app`).
+- `get_timer( )` / `tick( )` follow the frontend's timer slot.
+- `get_app_instance( )` answers the app instance, `leave( )` presses a
+  `_event_nav_app_leave( )` wire.
+
+Still short of the harness: `get_nav_left( )` after a leave back to an app of
+the test's own answers the leaving app as of its previous roundtrip - the
+instance that left is only handed out by `z2ui5_cl_ui5_headless` internals.
+A released accessor there (the instance the last request left, or its draft
+id) would close it.
+
+---
+
 ## Stage 4 — Other frontends — **open**
 
 Only worth starting once stages 1–3 are in. Then split the simulator along the
