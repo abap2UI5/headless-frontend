@@ -32,6 +32,14 @@
 "! session from its draft id in a new instance - a new HTTP request, a new
 "! work process - which is what a stateless driver (an MCP endpoint, a
 "! batch replay) needs. Sticky apps keep no draft and cannot be resumed.
+"!
+"! App-to-app navigation and timers are followed as the browser follows
+"! them: start_called( ) starts an app as the target of a nav_app_call( ),
+"! get_nav_called( ) / get_nav_left( ) answer where the last roundtrip went,
+"! get_timer( ) the timer the browser holds and tick( ) fires it.
+"! get_app_instance( ) is the app instance that answered - the counterparts
+"! of z2ui5_cl_ui5_test, the core's deprecated harness, which the README
+"! maps method by method.
 CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
 
   PUBLIC SECTION.
@@ -110,6 +118,22 @@ CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
         transition            TYPE string,
       END OF ty_s_nav.
 
+    TYPES:
+      "! The timer the browser holds for the app - armed by a START_TIMER
+      "! follow-up action (what client-&gt;timer_set( ) and
+      "! cs_event-start_timer send), ended by STOP_TIMER (timer_stop( ),
+      "! cs_event-stop_timer). One timer per tab, as in the frontend: a new
+      "! START_TIMER replaces it. A one-shot timer (repeat initial) is spent
+      "! by every roundtrip that does not arm it again, a repeating one keeps
+      "! running until a STOP_TIMER or a navigation to another app. Empty when
+      "! no timer runs.
+      BEGIN OF ty_s_timer,
+        event    TYPE string,
+        delay_ms TYPE i,
+        no_busy  TYPE abap_bool,
+        repeat   TYPE abap_bool,
+      END OF ty_s_timer.
+
     "! Start an app - one roundtrip without an id, mirroring the browser's
     "! first POST with ?app_start=&lt;class name&gt;.
     "! @parameter app    | Global class name of the app to start (e.g. `Z2UI5_CL_FRONTEND_EXAMPLE`).
@@ -128,6 +152,23 @@ CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
     "! @parameter app    | The app instance to start.
     "! @parameter result | The simulator instance, holding the first response.
     CLASS-METHODS start_instance
+      IMPORTING
+        app           TYPE REF TO /z2ui5/if_app
+      RETURNING
+        VALUE(result) TYPE REF TO /z2ui5/cl_frontend_sim.
+
+    "! Start an app instance as the TARGET of a nav_app_call( ) - how a popup
+    "! app, a value help or a confirmation is reached. A caller of the
+    "! simulator's own is started with start_instance( ) and calls app in its
+    "! first main( ); the first response is the called app's, which runs with
+    "! check_on_init( ) and check_on_navigated( ) true and finds a previous
+    "! app on the stack (check_app_prev_stack( ), get_app_prev( )). Its
+    "! nav_app_leave( ) goes back to that caller, which shows nothing, and
+    "! get_nav_left( ) then answers the instance that left, with its result.
+    "! get_nav_called( ) is the app after the first roundtrip.
+    "! @parameter app    | The app instance to call.
+    "! @parameter result | The simulator instance, holding the response of the called app.
+    CLASS-METHODS start_called
       IMPORTING
         app           TYPE REF TO /z2ui5/if_app
       RETURNING
@@ -307,6 +348,32 @@ CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       RETURNING
         VALUE(result) TYPE REF TO /z2ui5/cl_frontend_sim.
 
+    "! Press a control wired with client-&gt;_event_nav_app_leave( ) - a Page's
+    "! navButtonPress, a Cancel button: the click( ) of that wire. The app
+    "! leaves to the previous app on the stack, as nav_app_leave( ) in a
+    "! handler does; with set_check_events( ) on, the wire has to be in the
+    "! firing layer.
+    "! @parameter layer  | Optional: the layer whose view fires it (default: the topmost open one).
+    "! @parameter result | The simulator instance (for fluent chaining).
+    METHODS leave
+      IMPORTING
+        layer         TYPE clike OPTIONAL
+      RETURNING
+        VALUE(result) TYPE REF TO /z2ui5/cl_frontend_sim.
+
+    "! The tick of the timer the app runs (get_timer( )) - a roundtrip for
+    "! its event, sent with S_FRONT.TIMER as the frontend marks a tick, with
+    "! the pending edits of the MAIN model (the frontend fires a tick from its
+    "! MAIN view). Not checked against the view: a timer event is wired in
+    "! none. Raises when no timer runs - a one-shot timer is spent by every
+    "! roundtrip that does not arm it again, and STOP_TIMER or a navigation
+    "! to another app ends any timer. click( event timer = abap_true ) sends
+    "! a tick of any event.
+    "! @parameter result | The simulator instance (for fluent chaining).
+    METHODS tick
+      RETURNING
+        VALUE(result) TYPE REF TO /z2ui5/cl_frontend_sim.
+
     "! Opt-in validation of click( ): with abap_true, an event that is not
     "! wired in the active layer raises z2ui5_cx_ui5_util_error naming the
     "! events that are - a test (or an agent) cannot drive a flow no user
@@ -468,6 +535,62 @@ CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
       RETURNING
         VALUE(result) TYPE string.
 
+    "! The app INSTANCE that answered the last roundtrip - cast it to its
+    "! class to read its attributes (z2ui5_cl_ui5_headless-&gt;get_app( )).
+    "! Unbound before the first roundtrip of this instance, so also right
+    "! after resume( ). A draft-based app is restored from its draft on every
+    "! roundtrip: the next roundtrip runs a NEW instance, so read this again
+    "! after every step, and change a value through set_value( ) rather than
+    "! on an old reference. A sticky app (set_session_stateful) keeps its
+    "! instance across roundtrips.
+    METHODS get_app_instance
+      RETURNING
+        VALUE(result) TYPE REF TO /z2ui5/if_app.
+
+    "! The app the last roundtrip navigated FORWARD to - the target of a
+    "! nav_app_call( ), or of a nav_app_leave( ) to an app the session did
+    "! not come from - which is get_app_instance( ) then. Unbound when the
+    "! last roundtrip did not navigate forward.
+    "!
+    "! Read off what the browser sees, not off the framework: a navigation
+    "! is a response that takes the standalone layers down (the backend sends
+    "! the teardown of POPUP and POPOVER on every hop, protocol 3) and is
+    "! answered by another app - another class, or another instance as told
+    "! by z2ui5_if_app-&gt;id_app, which the framework gives every target of
+    "! nav_app_call( ) / nav_app_leave( ). Forward or back is decided by the
+    "! apps this instance has seen calling: an app reached that called before
+    "! is a way back (get_nav_left( )). Not told apart: nav_app_call( me ) of
+    "! an instance that was a navigation target before (the same app, the
+    "! same id), and a call to a new instance of a class that called before
+    "! and was never a target itself (read as a way back).
+    METHODS get_nav_called
+      RETURNING
+        VALUE(result) TYPE REF TO /z2ui5/if_app.
+
+    "! The app that LEFT in the last roundtrip - its nav_app_leave( ) went
+    "! back to get_app_instance( ), which ran with check_on_nav_back( ).
+    "! Unbound when the last roundtrip went back to nobody (see
+    "! get_nav_called( ) for how a navigation is told).
+    "!
+    "! After start_called( ) the instance is exactly the one that left, with
+    "! the result it left with: the simulator's caller reads it with
+    "! get_app_prev( ). A leave back to an app of the session's own answers
+    "! the leaving app as it answered its previous roundtrip - the released
+    "! API hands out no other instance of it. For a draft-based app that is
+    "! the state BEFORE the leaving roundtrip, so what its main( ) changed
+    "! right before nav_app_leave( ) is not in it (a sticky app's is); read
+    "! the result off the caller instead, which gets it with
+    "! get_app_prev( ).
+    METHODS get_nav_left
+      RETURNING
+        VALUE(result) TYPE REF TO /z2ui5/if_app.
+
+    "! The timer the browser holds after the last roundtrip - see ty_s_timer.
+    "! Its event is what tick( ) sends.
+    METHODS get_timer
+      RETURNING
+        VALUE(result) TYPE ty_s_timer.
+
     "! Current draft id - the id the frontend would send with the next request.
     METHODS get_id
       RETURNING
@@ -481,9 +604,10 @@ CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
         VALUE(result) TYPE abap_bool.
 
     "! What the browser knows and the draft does not, as a JSON string - the
-    "! open layers with their view XML and model, the app and the draft id.
-    "! Hand it to resume( ) in the next request. Pending values, messages and
-    "! actions are not part of it.
+    "! open layers with their view XML and model, the app and the draft id,
+    "! the running timer and the apps that called on the way to the current
+    "! one. Hand it to resume( ) in the next request. Pending values,
+    "! messages, actions and the app instance are not part of it.
     METHODS get_state
       RETURNING
         VALUE(result) TYPE string.
@@ -509,13 +633,27 @@ CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
   PRIVATE SECTION.
 
     TYPES:
+      "! Who an app is, for telling a navigation: its class (as S_FRONT.APP
+      "! names it) and its z2ui5_if_app-&gt;id_app - set by the framework on
+      "! every target of a nav_app_call( ) / nav_app_leave( ), carried in
+      "! the draft.
+      BEGIN OF ty_s_app_key,
+        name TYPE string,
+        id   TYPE string,
+      END OF ty_s_app_key.
+    TYPES ty_t_app_key TYPE STANDARD TABLE OF ty_s_app_key WITH EMPTY KEY.
+
+    TYPES:
       BEGIN OF ty_s_state,
-        version    TYPE i,
-        id         TYPE string,
-        app        TYPE string,
-        routing    TYPE string,
-        model_last TYPE string,
-        t_layer    TYPE ty_t_layer,
+        version     TYPE i,
+        id          TYPE string,
+        app         TYPE string,
+        routing     TYPE string,
+        model_last  TYPE string,
+        t_layer     TYPE ty_t_layer,
+        timer       TYPE ty_s_timer,
+        app_key     TYPE ty_s_app_key,
+        t_nav_stack TYPE ty_t_app_key,
       END OF ty_s_state.
 
     TYPES:
@@ -552,6 +690,17 @@ CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
     DATA mv_check_events TYPE abap_bool.
     DATA mv_resp_json    TYPE string.
     DATA mv_req_json     TYPE string.
+    DATA ms_timer        TYPE ty_s_timer.
+    " the app instance that answered the last roundtrip, and who it is
+    DATA mo_app_last     TYPE REF TO /z2ui5/if_app.
+    DATA ms_app_key      TYPE ty_s_app_key.
+    " the apps that called on the way to the current one, oldest first
+    DATA mt_nav_stack    TYPE ty_t_app_key.
+    DATA mo_nav_called   TYPE REF TO /z2ui5/if_app.
+    DATA mo_nav_left     TYPE REF TO /z2ui5/if_app.
+    " the last response took both standalone layers down or replaced them -
+    " what every navigation hop sends (and every app start)
+    DATA mv_views_hop    TYPE abap_bool.
 
     "! One roundtrip. route_app / route_draft are S_FRONT.ROUTE of an app
     "! start - what the frontend's router parsed out of the hash; timer marks
@@ -735,6 +884,26 @@ CLASS /z2ui5/cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
 
     METHODS restore_draft.
 
+    "! Whether the last roundtrip navigated, and which way - sets
+    "! mo_nav_called / mo_nav_left, ends the timer on a hop.
+    "! @parameter key_before  | who answered the roundtrip before - initial when unknown (a resume without state)
+    "! @parameter app_before  | the class name the roundtrip before answered with
+    "! @parameter prev        | the instance that answered the roundtrip before
+    METHODS nav_detect
+      IMPORTING
+        key_before TYPE ty_s_app_key
+        app_before TYPE string
+        prev       TYPE REF TO /z2ui5/if_app.
+
+    "! The timer after the last response's follow-up actions.
+    METHODS timer_read.
+
+    CLASS-METHODS app_key
+      IMPORTING
+        app           TYPE REF TO /z2ui5/if_app
+      RETURNING
+        VALUE(result) TYPE ty_s_app_key.
+
     CLASS-METHODS conv_name_to_path
       IMPORTING
         name          TYPE clike
@@ -751,13 +920,24 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
     " a first start without a class in the URL - the framework runs the
     " instance it is handed
     result = NEW #( ).
+    result->mo_app_last = app.
+    result->ms_app_key  = app_key( app ).
     result->roundtrip( app = app ).
+
+  ENDMETHOD.
+
+  METHOD start_called.
+
+    " the simulator's caller (lcl_caller, the local implementations) calls
+    " the app in its first main( ) - one roundtrip, answered by the app
+    result = start_instance( NEW lcl_caller( app ) ).
 
   ENDMETHOD.
 
   METHOD start.
 
     result = NEW #( ).
+    result->ms_app_key = VALUE #( name = to_upper( condense( CONV string( app ) ) ) ).
     result->roundtrip( search = |?app_start={ app }| ).
 
   ENDMETHOD.
@@ -827,6 +1007,9 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
     mv_model_last  = ls_state-model_last.
     mt_layer       = ls_state-t_layer.
     ms_nav-routing = ls_state-routing.
+    ms_timer       = ls_state-timer.
+    ms_app_key     = ls_state-app_key.
+    mt_nav_stack   = ls_state-t_nav_stack.
 
   ENDMETHOD.
 
@@ -973,6 +1156,28 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
                t_arg = t_arg
                timer = timer
                model = lv_model ).
+    result = me.
+
+  ENDMETHOD.
+
+  METHOD leave.
+
+    result = click( event = /z2ui5/if_ui5_types=>cs_event_nav_app_leave
+                    layer = layer ).
+
+  ENDMETHOD.
+
+  METHOD tick.
+
+    IF ms_timer-event IS INITIAL.
+      RAISE EXCEPTION TYPE /z2ui5/cx_ui5_util_error
+        EXPORTING val = `TICK_NO_TIMER - no timer runs: none was armed (START_TIMER), a one-shot timer is spent, or STOP_TIMER or a navigation ended it`.
+    ENDIF.
+
+    " the frontend fires the tick from its MAIN view (ViewOps armTimer)
+    roundtrip( event = ms_timer-event
+               timer = abap_true
+               model = /z2ui5/if_client=>cs_view-main ).
     result = me.
 
   ENDMETHOD.
@@ -1313,7 +1518,21 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
       ENDIF.
     ENDIF.
 
+    " who answered before, for telling whether this roundtrip navigated
+    DATA(ls_key_before) = ms_app_key.
+    DATA(lv_app_before) = mv_app.
+    DATA(lo_prev)       = mo_app_last.
+
     parse_response( lv_response ).
+
+    mo_app_last = mo_tab->get_app( ).
+    ms_app_key  = app_key( mo_app_last ).
+    " the navigation first: it ends the timer the response of the app
+    " navigated to may arm again
+    nav_detect( key_before = ls_key_before
+                app_before = lv_app_before
+                prev       = lo_prev ).
+    timer_read( ).
 
     " the sent edits are done; the edits of another model wait for an event
     " of their own layer - as long as that layer is open
@@ -1412,6 +1631,12 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
     ms_nav = VALUE #( routing = ms_nav-routing ).
 
     mv_id = lo_resp->get_string( `/S_FRONT/ID` ).
+
+    " every navigation hop takes the standalone layers down - or replaces
+    " them with what the app reached displays (z2ui5_cl_ui5_action=>
+    " prepare_app_stack): both slots are in VIEWS
+    mv_views_hop = xsdbool( lo_resp->exists( |/S_FRONT/VIEWS/{ /z2ui5/if_client=>cs_view-popup }| ) = abap_true
+                        AND lo_resp->exists( |/S_FRONT/VIEWS/{ /z2ui5/if_client=>cs_view-popover }| ) = abap_true ).
 
     " The class that answered. An app switch does not take the standalone
     " layers down here: the backend says so itself, as the teardown of POPUP
@@ -1997,6 +2222,124 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
     result = mv_app.
   ENDMETHOD.
 
+  METHOD get_app_instance.
+
+    IF mo_tab IS BOUND.
+      result = mo_tab->get_app( ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD get_nav_called.
+    result = mo_nav_called.
+  ENDMETHOD.
+
+  METHOD get_nav_left.
+    result = mo_nav_left.
+  ENDMETHOD.
+
+  METHOD get_timer.
+    result = ms_timer.
+  ENDMETHOD.
+
+  METHOD nav_detect.
+
+    CLEAR: mo_nav_called,
+           mo_nav_left.
+
+    " no teardown of the standalone layers - no hop
+    IF mv_views_hop = abap_false.
+      RETURN.
+    ENDIF.
+
+    " another app answers: another class or another instance - or, when the
+    " app before is known by its class only (a resume without state),
+    " another class
+    DATA(ls_before) = key_before.
+    IF ls_before IS INITIAL.
+      IF app_before IS INITIAL OR app_before = mv_app.
+        RETURN.
+      ENDIF.
+      ls_before = VALUE #( name = app_before ).
+    ELSEIF ls_before = ms_app_key.
+      RETURN.
+    ENDIF.
+
+    " a navigation ends the timer of the app left - the response of the app
+    " reached arms its own (timer_set( ) declares one, a STOP_TIMER says so)
+    CLEAR ms_timer.
+
+    " back: the app reached called on the way here. An entry without id is
+    " an app that was no navigation target before - the leave to it gives
+    " it one
+    DATA(lv_index) = lines( mt_nav_stack ).
+    WHILE lv_index > 0.
+      READ TABLE mt_nav_stack INTO DATA(ls_entry) INDEX lv_index.
+      IF ls_entry-name = ms_app_key-name AND ( ls_entry-id IS INITIAL OR ls_entry-id = ms_app_key-id ).
+        DELETE mt_nav_stack FROM lv_index TO lines( mt_nav_stack ).
+        " the simulator's caller of start_called( ) read the instance that
+        " left with get_app_prev( ) - any other caller is not asked
+        TRY.
+            mo_nav_left = CAST lcl_caller( mo_app_last )->mo_left.
+          CATCH cx_sy_move_cast_error ##NO_HANDLER.
+        ENDTRY.
+        IF mo_nav_left IS NOT BOUND.
+          mo_nav_left = prev.
+        ENDIF.
+        RETURN.
+      ENDIF.
+      lv_index = lv_index - 1.
+    ENDWHILE.
+
+    " forward: the app before is the caller now
+    INSERT ls_before INTO TABLE mt_nav_stack.
+    mo_nav_called = mo_app_last.
+
+  ENDMETHOD.
+
+  METHOD timer_read.
+
+    " one timer per tab (ViewOps evStartTimer): a START_TIMER arms it - its
+    " fourth argument X repeats it - STOP_TIMER ends it, and a one-shot
+    " timer is spent by every roundtrip that does not arm it again
+    IF ms_timer-repeat = abap_false.
+      CLEAR ms_timer.
+    ENDIF.
+
+    LOOP AT mt_action INTO DATA(ls_action).
+      CASE ls_action-name.
+        WHEN /z2ui5/if_client=>cs_event-start_timer.
+          CLEAR ms_timer.
+          READ TABLE ls_action-t_arg INTO ms_timer-event INDEX 1.
+          READ TABLE ls_action-t_arg INTO DATA(lv_delay) INDEX 2.
+          IF sy-subrc = 0 AND lv_delay CO `0123456789` AND lv_delay IS NOT INITIAL.
+            ms_timer-delay_ms = lv_delay.
+          ENDIF.
+          READ TABLE ls_action-t_arg INTO DATA(lv_flag) INDEX 3.
+          ms_timer-no_busy = xsdbool( sy-subrc = 0 AND ( lv_flag = abap_true OR lv_flag = `true` ) ).
+          READ TABLE ls_action-t_arg INTO lv_flag INDEX 4.
+          ms_timer-repeat  = xsdbool( sy-subrc = 0 AND ( lv_flag = abap_true OR lv_flag = `true` ) ).
+          CLEAR: lv_delay,
+                 lv_flag.
+        WHEN /z2ui5/if_client=>cs_event-stop_timer.
+          CLEAR ms_timer.
+      ENDCASE.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD app_key.
+
+    IF app IS NOT BOUND.
+      RETURN.
+    ENDIF.
+    " the class name the framework writes into S_FRONT.APP
+    result-name = substring_after( val = cl_abap_classdescr=>get_class_name( app )
+                                   sub = `\CLASS=` ).
+    result-id   = app->id_app.
+
+  ENDMETHOD.
+
   METHOD get_id.
     result = mv_id.
   ENDMETHOD.
@@ -2007,12 +2350,15 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
 
   METHOD get_state.
 
-    DATA(ls_state) = VALUE ty_s_state( version    = 1
-                                       id         = mv_id
-                                       app        = mv_app
-                                       routing    = ms_nav-routing
-                                       model_last = mv_model_last
-                                       t_layer    = mt_layer ).
+    DATA(ls_state) = VALUE ty_s_state( version     = 1
+                                       id          = mv_id
+                                       app         = mv_app
+                                       routing     = ms_nav-routing
+                                       model_last  = mv_model_last
+                                       t_layer     = mt_layer
+                                       timer       = ms_timer
+                                       app_key     = ms_app_key
+                                       t_nav_stack = mt_nav_stack ).
     TRY.
         DATA(lo_json) = CAST /z2ui5/if_ui5_ajs( /z2ui5/cl_ui5_ajs=>create_empty( ) ).
         lo_json->set( iv_path = `/`
