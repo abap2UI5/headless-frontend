@@ -121,6 +121,175 @@ CLASS ltcl_app_prepared IMPLEMENTATION.
 ENDCLASS.
 
 
+" A popup app (the z2ui5_cl_pop_* shape): reached by nav_app_call( ), it
+" opens a dialog with a bound edit buffer; CLOSE sets its result and leaves,
+" Cancel leaves through a wire of _event_nav_app_leave( )
+CLASS ltcl_app_popup DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES /z2ui5/if_app.
+    TYPES:
+      BEGIN OF ty_s_row,
+        name TYPE string,
+      END OF ty_s_row.
+    DATA ms_row TYPE ty_s_row.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_popup IMPLEMENTATION.
+
+  METHOD /z2ui5/if_app~main.
+
+    IF client->check_on_init( ) = abap_true.
+      ms_row-name = `edit me`.
+      client->popup_display( |<Dialog><Input value="{ client->_bind( ms_row-name ) }"/>| &&
+                             |<Button text="Cancel" press="{ client->_event_nav_app_leave( ) }"/></Dialog>| ).
+    ELSEIF client->check_on_event( `CLOSE` ) = abap_true.
+      ms_row-name = `edited`.
+      client->popup_destroy( ).
+      client->nav_app_leave( client->get_app( client->get( )-s_draft-id_prev_app_stack ) ).
+    ENDIF.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+" The caller of the popup app: a table on its main view, a row click that
+" hands over, and on the way back the result read with get_app_prev( )
+CLASS ltcl_app_caller DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES /z2ui5/if_app.
+    TYPES:
+      BEGIN OF ty_s_row,
+        name TYPE string,
+      END OF ty_s_row.
+    TYPES ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH DEFAULT KEY.
+    DATA mt_tab        TYPE ty_t_row.
+    DATA mv_from_popup TYPE string.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_caller IMPLEMENTATION.
+
+  METHOD /z2ui5/if_app~main.
+
+    DATA lo_prev TYPE REF TO ltcl_app_popup.
+      DATA temp3 TYPE ltcl_app_caller=>ty_t_row.
+      DATA temp4 LIKE LINE OF temp3.
+      DATA temp5 TYPE REF TO ltcl_app_popup.
+
+    IF client->check_on_init( ) = abap_true.
+      CLEAR temp3.
+      temp4-name = `one`.
+      INSERT temp4 INTO TABLE temp3.
+      temp4-name = `two`.
+      INSERT temp4 INTO TABLE temp3.
+      mt_tab = temp3.
+      client->view_display( |<mvc:View><Table items="{ client->_bind( mt_tab ) }"/></mvc:View>| ).
+    ELSEIF client->check_on_nav_back( ) = abap_true.
+      TRY.
+          lo_prev ?= client->get_app_prev( ).
+          mv_from_popup = lo_prev->ms_row-name.
+        CATCH cx_sy_move_cast_error ##NO_HANDLER.
+      ENDTRY.
+      client->view_display( |<mvc:View><Table items="{ client->_bind( mt_tab ) }"/>| &&
+                            |<Text text="{ client->_bind( mv_from_popup ) }"/></mvc:View>| ).
+    ELSEIF client->check_on_event( `ROW_SELECT` ) = abap_true.
+      CREATE OBJECT temp5 TYPE ltcl_app_popup.
+      client->nav_app_call( temp5 ).
+    ENDIF.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+" A counter: COUNT counts, TIMER_ON arms a one-shot timer for TICK by a
+" START_TIMER follow-up action, STICKY switches to a stateful session
+CLASS ltcl_app_count DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES /z2ui5/if_app.
+    DATA mv_count TYPE i.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_count IMPLEMENTATION.
+
+  METHOD /z2ui5/if_app~main.
+        DATA temp6 TYPE string_table.
+
+    IF client->check_on_init( ) = abap_true.
+      client->view_display( |<mvc:View><Text text="{ client->_bind( mv_count ) }"/>| &&
+                            |<Button text="Count" press="{ client->_event( `COUNT` ) }"/></mvc:View>| ).
+      RETURN.
+    ENDIF.
+
+    CASE client->get_event( ).
+      WHEN `COUNT` OR `TICK`.
+        mv_count = mv_count + 1.
+      WHEN `TIMER_ON`.
+        CLEAR temp6.
+        INSERT `TICK` INTO TABLE temp6.
+        INSERT `1000` INTO TABLE temp6.
+        client->follow_up_action( val   = client->cs_event-start_timer
+                                  t_arg = temp6 ).
+      WHEN `STICKY`.
+        client->set_session_stateful( ).
+    ENDCASE.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+" A poll declared with client->timer_set( ) in check_on_init( ): the
+" framework arms it whenever the app gets the screen, as a repeating timer.
+" CALL hands the screen to the popup app, STOP ends the poll
+CLASS ltcl_app_poll DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES /z2ui5/if_app.
+    DATA mv_count TYPE i.
+
+ENDCLASS.
+
+
+CLASS ltcl_app_poll IMPLEMENTATION.
+
+  METHOD /z2ui5/if_app~main.
+        DATA temp8 TYPE REF TO ltcl_app_popup.
+
+    IF client->check_on_init( ) = abap_true.
+      client->timer_set( event    = `REFRESH`
+                         delay_ms = 1000
+                         no_busy  = abap_true ).
+    ENDIF.
+    IF client->check_on_navigated( ) = abap_true.
+      client->view_display( |<mvc:View><Text text="{ client->_bind( mv_count ) }"/></mvc:View>| ).
+      RETURN.
+    ENDIF.
+
+    CASE client->get_event( ).
+      WHEN `REFRESH`.
+        mv_count = mv_count + 1.
+      WHEN `CALL`.
+        CREATE OBJECT temp8 TYPE ltcl_app_popup.
+        client->nav_app_call( temp8 ).
+      WHEN `STOP`.
+        client->timer_stop( ).
+    ENDCASE.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_frontend_simulator DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
 
@@ -168,6 +337,12 @@ CLASS ltcl_frontend_simulator DEFINITION FINAL
     METHODS timer_tick                FOR TESTING.
     METHODS view_rules_kept           FOR TESTING.
     METHODS start_prepared_instance   FOR TESTING.
+    METHODS start_called_result       FOR TESTING.
+    METHODS leave_wired               FOR TESTING.
+    METHODS nav_call_and_back         FOR TESTING.
+    METHODS timer_one_shot            FOR TESTING.
+    METHODS timer_declared_repeats    FOR TESTING.
+    METHODS app_instance              FOR TESTING.
 
     "! The model delta of the last request as JSON - empty when it carried none.
     METHODS model_sent
@@ -320,7 +495,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     DATA temp1 LIKE sy-subrc.
     DATA lv_second TYPE string.
     DATA ls_db TYPE /z2ui5/if_ui5_draft_store=>ty_s_db.
-    DATA temp3 TYPE string.
+    DATA temp9 TYPE string.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     lv_first = lo_sim->get_id( ).
     READ TABLE mo_store->mt_db WITH KEY id = lv_first TRANSPORTING NO FIELDS.
@@ -337,9 +512,9 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     lv_second = lo_sim->get_id( ).
     READ TABLE mo_store->mt_db INTO ls_db WITH KEY id = lv_second. "#EC CI_SORTSEQ
     cl_abap_unit_assert=>assert_subrc( ).
-    temp3 = ls_db-id_prev.
+    temp9 = ls_db-id_prev.
     cl_abap_unit_assert=>assert_equals( exp = lv_first
-                                        act = temp3 ).
+                                        act = temp9 ).
 
   ENDMETHOD.
 
@@ -347,14 +522,14 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lt_all TYPE /z2ui5/cl_frontend_sim=>ty_t_message.
-    FIELD-SYMBOLS <temp4> LIKE LINE OF lt_all.
-    DATA temp5 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp6> LIKE LINE OF lt_all.
-    DATA temp7 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp8> LIKE LINE OF lt_all.
-    DATA temp9 LIKE sy-tabix.
     FIELD-SYMBOLS <temp10> LIKE LINE OF lt_all.
     DATA temp11 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp12> LIKE LINE OF lt_all.
+    DATA temp13 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp14> LIKE LINE OF lt_all.
+    DATA temp15 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp16> LIKE LINE OF lt_all.
+    DATA temp17 LIKE sy-tabix.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
 
     lo_sim->set_value( name  = `MV_NAME`
@@ -369,38 +544,38 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     lt_all = lo_sim->get_messages( ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_all ) ).
-    temp5 = sy-tabix.
-    READ TABLE lt_all INDEX 1 ASSIGNING <temp4>.
-    sy-tabix = temp5.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = `Hello A!`
-                                        act = <temp4>-text ).
-    temp7 = sy-tabix.
-    READ TABLE lt_all INDEX 1 ASSIGNING <temp6>.
-    sy-tabix = temp7.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = 2
-                                        act = <temp6>-roundtrip ).
-    temp9 = sy-tabix.
-    READ TABLE lt_all INDEX 2 ASSIGNING <temp8>.
-    sy-tabix = temp9.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = `toast`
-                                        act = <temp8>-source ).
     temp11 = sy-tabix.
-    READ TABLE lt_all INDEX 2 ASSIGNING <temp10>.
+    READ TABLE lt_all INDEX 1 ASSIGNING <temp10>.
     sy-tabix = temp11.
     IF sy-subrc <> 0.
       ASSERT 1 = 0.
     ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `Hello A!`
+                                        act = <temp10>-text ).
+    temp13 = sy-tabix.
+    READ TABLE lt_all INDEX 1 ASSIGNING <temp12>.
+    sy-tabix = temp13.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = <temp12>-roundtrip ).
+    temp15 = sy-tabix.
+    READ TABLE lt_all INDEX 2 ASSIGNING <temp14>.
+    sy-tabix = temp15.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `toast`
+                                        act = <temp14>-source ).
+    temp17 = sy-tabix.
+    READ TABLE lt_all INDEX 2 ASSIGNING <temp16>.
+    sy-tabix = temp17.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `info`
-                                        act = <temp10>-type ).
+                                        act = <temp16>-type ).
 
     " ... while the convenience accessor only looks at the last one
     cl_abap_unit_assert=>assert_initial( lo_sim->get_message( ) ).
@@ -414,52 +589,52 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lt_msg TYPE /z2ui5/cl_frontend_sim=>ty_t_message.
-    FIELD-SYMBOLS <temp12> LIKE LINE OF lt_msg.
-    DATA temp13 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp14> LIKE LINE OF lt_msg.
-    DATA temp15 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp16> LIKE LINE OF lt_msg.
-    DATA temp17 LIKE sy-tabix.
     FIELD-SYMBOLS <temp18> LIKE LINE OF lt_msg.
     DATA temp19 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp20> LIKE LINE OF lt_msg.
+    DATA temp21 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp22> LIKE LINE OF lt_msg.
+    DATA temp23 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp24> LIKE LINE OF lt_msg.
+    DATA temp25 LIKE sy-tabix.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->click( `BOX` ).
 
     lt_msg = lo_sim->get_messages( abap_true ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_msg ) ).
-    temp13 = sy-tabix.
-    READ TABLE lt_msg INDEX 1 ASSIGNING <temp12>.
-    sy-tabix = temp13.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = `box`
-                                        act = <temp12>-source ).
-    temp15 = sy-tabix.
-    READ TABLE lt_msg INDEX 1 ASSIGNING <temp14>.
-    sy-tabix = temp15.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = `error`
-                                        act = <temp14>-type ).
-    temp17 = sy-tabix.
-    READ TABLE lt_msg INDEX 1 ASSIGNING <temp16>.
-    sy-tabix = temp17.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = `error`
-                                        act = <temp16>-method ).
     temp19 = sy-tabix.
     READ TABLE lt_msg INDEX 1 ASSIGNING <temp18>.
     sy-tabix = temp19.
     IF sy-subrc <> 0.
       ASSERT 1 = 0.
     ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `box`
+                                        act = <temp18>-source ).
+    temp21 = sy-tabix.
+    READ TABLE lt_msg INDEX 1 ASSIGNING <temp20>.
+    sy-tabix = temp21.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `error`
+                                        act = <temp20>-type ).
+    temp23 = sy-tabix.
+    READ TABLE lt_msg INDEX 1 ASSIGNING <temp22>.
+    sy-tabix = temp23.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `error`
+                                        act = <temp22>-method ).
+    temp25 = sy-tabix.
+    READ TABLE lt_msg INDEX 1 ASSIGNING <temp24>.
+    sy-tabix = temp25.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `Failure`
-                                        act = <temp18>-title ).
+                                        act = <temp24>-title ).
     cl_abap_unit_assert=>assert_equals( exp = `Something went wrong`
                                         act = lo_sim->get_message( ) ).
 
@@ -550,12 +725,12 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lt_layer TYPE /z2ui5/cl_frontend_sim=>ty_t_layer.
-    FIELD-SYMBOLS <temp20> LIKE LINE OF lt_layer.
-    DATA temp21 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp22> LIKE LINE OF lt_layer.
-    DATA temp23 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp24> LIKE LINE OF lt_layer.
-    DATA temp25 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp26> LIKE LINE OF lt_layer.
+    DATA temp27 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp28> LIKE LINE OF lt_layer.
+    DATA temp29 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp30> LIKE LINE OF lt_layer.
+    DATA temp31 LIKE sy-tabix.
     FIELD-SYMBOLS <temp2> LIKE LINE OF lt_layer.
     DATA temp3 LIKE sy-tabix.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
@@ -569,26 +744,26 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     lt_layer = lo_sim->get_layers( ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_layer ) ).
-    temp21 = sy-tabix.
-    READ TABLE lt_layer INDEX 2 ASSIGNING <temp20>.
-    sy-tabix = temp21.
+    temp27 = sy-tabix.
+    READ TABLE lt_layer INDEX 2 ASSIGNING <temp26>.
+    sy-tabix = temp27.
     IF sy-subrc <> 0.
       ASSERT 1 = 0.
     ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `NEST`
-                                        act = <temp20>-layer ).
-    temp23 = sy-tabix.
-    READ TABLE lt_layer INDEX 2 ASSIGNING <temp22>.
-    sy-tabix = temp23.
+                                        act = <temp26>-layer ).
+    temp29 = sy-tabix.
+    READ TABLE lt_layer INDEX 2 ASSIGNING <temp28>.
+    sy-tabix = temp29.
     IF sy-subrc <> 0.
       ASSERT 1 = 0.
     ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `nestHost`
-                                        act = <temp22>-anchor_id ).
+                                        act = <temp28>-anchor_id ).
     " ... and it is bound against the model it inherits from MAIN
-    temp25 = sy-tabix.
-    READ TABLE lt_layer INDEX 1 ASSIGNING <temp24>.
-    sy-tabix = temp25.
+    temp31 = sy-tabix.
+    READ TABLE lt_layer INDEX 1 ASSIGNING <temp30>.
+    sy-tabix = temp31.
     IF sy-subrc <> 0.
       ASSERT 1 = 0.
     ENDIF.
@@ -598,7 +773,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
     IF sy-subrc <> 0.
       ASSERT 1 = 0.
     ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = <temp24>-model
+    cl_abap_unit_assert=>assert_equals( exp = <temp30>-model
                                         act = <temp2>-model ).
     cl_abap_unit_assert=>assert_equals( exp = `Nest`
                                         act = lo_sim->get_value( name  = `MV_NAME`
@@ -656,65 +831,65 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lt_action TYPE /z2ui5/cl_frontend_sim=>ty_t_action.
-    FIELD-SYMBOLS <temp26> LIKE LINE OF lt_action.
-    DATA temp27 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp28> LIKE LINE OF lt_action.
-    DATA temp29 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp4> LIKE LINE OF <temp28>-t_arg.
-    DATA temp5 LIKE sy-tabix.
-    FIELD-SYMBOLS <temp30> LIKE LINE OF lt_action.
-    DATA temp31 LIKE sy-tabix.
-    DATA temp10 TYPE xsdboolean.
     FIELD-SYMBOLS <temp32> LIKE LINE OF lt_action.
     DATA temp33 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp34> LIKE LINE OF lt_action.
+    DATA temp35 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp4> LIKE LINE OF <temp34>-t_arg.
+    DATA temp5 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp36> LIKE LINE OF lt_action.
+    DATA temp37 LIKE sy-tabix.
+    DATA temp10 TYPE xsdboolean.
+    FIELD-SYMBOLS <temp38> LIKE LINE OF lt_action.
+    DATA temp39 LIKE sy-tabix.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
     lo_sim->click( `FOCUS` ).
 
     lt_action = lo_sim->get_actions( ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_action ) ).
-    temp27 = sy-tabix.
-    READ TABLE lt_action INDEX 1 ASSIGNING <temp26>.
-    sy-tabix = temp27.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = `SET_FOCUS`
-                                        act = <temp26>-name ).
-    temp29 = sy-tabix.
-    READ TABLE lt_action INDEX 1 ASSIGNING <temp28>.
-    sy-tabix = temp29.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    temp5 = sy-tabix.
-    READ TABLE <temp28>-t_arg INDEX 1 ASSIGNING <temp4>.
-    sy-tabix = temp5.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = `inputName`
-                                        act = <temp4> ).
-    temp31 = sy-tabix.
-    READ TABLE lt_action INDEX 1 ASSIGNING <temp30>.
-    sy-tabix = temp31.
-    IF sy-subrc <> 0.
-      ASSERT 1 = 0.
-    ENDIF.
-    temp10 = boolc( <temp30>-json CS `SET_FOCUS` ).
-    cl_abap_unit_assert=>assert_true( temp10 ).
-
-    " follow-up actions belong to one response
-    lo_sim->click( `SUM` ).
-    lt_action = lo_sim->get_actions( ).
     temp33 = sy-tabix.
     READ TABLE lt_action INDEX 1 ASSIGNING <temp32>.
     sy-tabix = temp33.
     IF sy-subrc <> 0.
       ASSERT 1 = 0.
     ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = `MESSAGE_TOAST`
+    cl_abap_unit_assert=>assert_equals( exp = `SET_FOCUS`
                                         act = <temp32>-name ).
+    temp35 = sy-tabix.
+    READ TABLE lt_action INDEX 1 ASSIGNING <temp34>.
+    sy-tabix = temp35.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp5 = sy-tabix.
+    READ TABLE <temp34>-t_arg INDEX 1 ASSIGNING <temp4>.
+    sy-tabix = temp5.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `inputName`
+                                        act = <temp4> ).
+    temp37 = sy-tabix.
+    READ TABLE lt_action INDEX 1 ASSIGNING <temp36>.
+    sy-tabix = temp37.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp10 = boolc( <temp36>-json CS `SET_FOCUS` ).
+    cl_abap_unit_assert=>assert_true( temp10 ).
+
+    " follow-up actions belong to one response
+    lo_sim->click( `SUM` ).
+    lt_action = lo_sim->get_actions( ).
+    temp39 = sy-tabix.
+    READ TABLE lt_action INDEX 1 ASSIGNING <temp38>.
+    sy-tabix = temp39.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `MESSAGE_TOAST`
+                                        act = <temp38>-name ).
 
   ENDMETHOD.
 
@@ -754,12 +929,12 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD row_event_arg.
 
     DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
-    DATA temp34 TYPE string_table.
+    DATA temp40 TYPE string_table.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
-    CLEAR temp34.
-    INSERT `Bananas` INTO TABLE temp34.
+    CLEAR temp40.
+    INSERT `Bananas` INTO TABLE temp40.
     lo_sim->click( event = `ROW`
-                   t_arg = temp34 ).
+                   t_arg = temp40 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `Bananas`
                                         act = lo_sim->get_value( `MV_SELECTED` ) ).
@@ -769,7 +944,7 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD events_wired.
 
     DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
-    DATA temp36 TYPE string_table.
+    DATA temp42 TYPE string_table.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
 
     cl_abap_unit_assert=>assert_true( lo_sim->check_event_exists( `POPUP_OPEN` ) ).
@@ -784,10 +959,10 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
     " a dialog is modal: only its own events are reachable
     lo_sim->click( `POPUP_OPEN` ).
-    CLEAR temp36.
-    INSERT `POPUP_CANCEL` INTO TABLE temp36.
-    INSERT `POPUP_CONFIRM` INTO TABLE temp36.
-    cl_abap_unit_assert=>assert_equals( exp = temp36
+    CLEAR temp42.
+    INSERT `POPUP_CANCEL` INTO TABLE temp42.
+    INSERT `POPUP_CONFIRM` INTO TABLE temp42.
+    cl_abap_unit_assert=>assert_equals( exp = temp42
                                         act = lo_sim->get_events( ) ).
     cl_abap_unit_assert=>assert_false( lo_sim->check_event_exists( `SUM` ) ).
 
@@ -796,15 +971,15 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
   METHOD ids_in_view.
 
     DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
-    DATA temp38 TYPE string_table.
+    DATA temp44 TYPE string_table.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
 
     " the ids the app wrote into its main view, in view order, each once
-    CLEAR temp38.
-    INSERT `nestHost` INTO TABLE temp38.
-    INSERT `inputName` INTO TABLE temp38.
-    INSERT `btnPopover` INTO TABLE temp38.
-    cl_abap_unit_assert=>assert_equals( exp = temp38
+    CLEAR temp44.
+    INSERT `nestHost` INTO TABLE temp44.
+    INSERT `inputName` INTO TABLE temp44.
+    INSERT `btnPopover` INTO TABLE temp44.
+    cl_abap_unit_assert=>assert_equals( exp = temp44
                                         act = lo_sim->get_ids( ) ).
     cl_abap_unit_assert=>assert_true( lo_sim->check_id_exists( `inputName` ) ).
     cl_abap_unit_assert=>assert_false( lo_sim->check_id_exists( `input` ) ).
@@ -1468,6 +1643,288 @@ CLASS ltcl_frontend_simulator IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD start_called_result.
+
+    " the popup app as the target of a call: it answers the first roundtrip,
+    " opens its dialog and finds a caller to go back to
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA temp6 TYPE REF TO ltcl_app_popup.
+    DATA temp46 TYPE REF TO ltcl_app_popup.
+    DATA lo_popup LIKE temp46.
+    DATA temp38 TYPE xsdboolean.
+    DATA temp39 TYPE xsdboolean.
+    DATA temp47 TYPE REF TO ltcl_app_popup.
+    DATA lo_left LIKE temp47.
+    DATA temp40 TYPE xsdboolean.
+    CREATE OBJECT temp6 TYPE ltcl_app_popup.
+    lo_sim = /z2ui5/cl_frontend_sim=>start_called( temp6 ).
+
+    " (a CAST that fails is the assertion)
+    temp46 ?= lo_sim->get_nav_called( ).
+    lo_popup = temp46.
+    temp38 = boolc( lo_popup = lo_sim->get_app_instance( ) ).
+    cl_abap_unit_assert=>assert_true( temp38 ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_left( ) ).
+    temp39 = boolc( lo_sim->get_popup( ) CS `<Dialog>` ).
+    cl_abap_unit_assert=>assert_true( temp39 ).
+    cl_abap_unit_assert=>assert_equals( exp = `edit me`
+                                        act = lo_sim->get_value( `MS_ROW/NAME` ) ).
+
+    " its leave goes back to the caller, and the instance that left is
+    " there with its result
+    lo_sim->click( `CLOSE` ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_popup( ) ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_called( ) ).
+    temp47 ?= lo_sim->get_nav_left( ).
+    lo_left = temp47.
+    cl_abap_unit_assert=>assert_equals( exp = `edited`
+                                        act = lo_left->ms_row-name ).
+    temp40 = boolc( lo_sim->get_app_instance( ) = lo_left ).
+    cl_abap_unit_assert=>assert_false( temp40 ).
+
+  ENDMETHOD.
+
+  METHOD leave_wired.
+
+    " Cancel is wired with _event_nav_app_leave( ) - leave( ) presses it,
+    " and the check finds the wire in the dialog
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA temp7 TYPE REF TO ltcl_app_popup.
+    DATA temp48 TYPE REF TO ltcl_app_popup.
+    DATA lo_left LIKE temp48.
+        DATA lx TYPE REF TO /z2ui5/cx_ui5_util_error.
+        DATA temp41 TYPE xsdboolean.
+    CREATE OBJECT temp7 TYPE ltcl_app_popup.
+    lo_sim = /z2ui5/cl_frontend_sim=>start_called( temp7 ).
+    lo_sim->set_check_events( )->leave( ).
+
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_popup( ) ).
+    temp48 ?= lo_sim->get_nav_left( ).
+    lo_left = temp48.
+    cl_abap_unit_assert=>assert_equals( exp = `edit me`
+                                        act = lo_left->ms_row-name ).
+
+    " a view without the wire cannot be left that way
+    TRY.
+        /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` )->set_check_events( )->leave( ).
+        cl_abap_unit_assert=>fail( `expected an error for a leave that is not wired` ).
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
+        temp41 = boolc( lx->get_text( ) CS `EVENT_NOT_WIRED` ).
+        cl_abap_unit_assert=>assert_true( temp41 ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD nav_call_and_back.
+
+    " a start that does not navigate, by class name ...
+    DATA lo_layers TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA temp8 TYPE REF TO ltcl_app_caller.
+    DATA temp49 TYPE REF TO ltcl_app_popup.
+    DATA lo_popup LIKE temp49.
+    DATA temp42 TYPE xsdboolean.
+    DATA temp43 TYPE xsdboolean.
+    DATA temp44 TYPE xsdboolean.
+    DATA temp45 TYPE xsdboolean.
+    DATA temp50 TYPE REF TO ltcl_app_caller.
+    DATA temp51 TYPE REF TO ltcl_app_popup.
+    DATA lo_left LIKE temp51.
+    lo_layers = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_LAYERS` ).
+    cl_abap_unit_assert=>assert_not_bound( lo_layers->get_nav_called( ) ).
+    " ... and its nav_app_call( )
+    lo_layers->click( `NAV` ).
+    cl_abap_unit_assert=>assert_bound( lo_layers->get_nav_called( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Z2UI5_CL_FRONTEND_EXAMPLE`
+                                        act = lo_layers->get_app( ) ).
+
+    " the row click hands over to the popup app: it answers, its dialog
+    " opens over the caller's table
+    CREATE OBJECT temp8 TYPE ltcl_app_caller.
+    lo_sim = /z2ui5/cl_frontend_sim=>start_instance( temp8 ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_called( ) ).
+    lo_sim->click( `ROW_SELECT` ).
+    temp49 ?= lo_sim->get_nav_called( ).
+    lo_popup = temp49.
+    temp42 = boolc( lo_popup = lo_sim->get_app_instance( ) ).
+    cl_abap_unit_assert=>assert_true( temp42 ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_left( ) ).
+    temp43 = boolc( lo_sim->get_popup( ) CS `/MS_ROW/NAME` ).
+    cl_abap_unit_assert=>assert_true( temp43 ).
+    temp44 = boolc( lo_sim->get_view( /z2ui5/if_client=>cs_view-main ) CS `/MT_TAB` ).
+    cl_abap_unit_assert=>assert_true( temp44 ).
+
+    " an event that stays in the app navigates nowhere
+    lo_sim->click( `NONE` ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_called( ) ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_left( ) ).
+    temp45 = boolc( lo_sim->get_popup( ) CS `/MS_ROW/NAME` ).
+    cl_abap_unit_assert=>assert_true( temp45 ).
+
+    " the popup app leaves: the caller is back, reads the result itself and
+    " shows its table again
+    lo_sim->click( `CLOSE` ).
+    temp50 ?= lo_sim->get_app_instance( ).
+    cl_abap_unit_assert=>assert_bound( temp50 ).
+    cl_abap_unit_assert=>assert_not_bound( lo_sim->get_nav_called( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `edited`
+                                        act = lo_sim->get_value( `MV_FROM_POPUP` ) ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_popup( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `one`
+                                        act = lo_sim->get_value( `MT_TAB/1/NAME` ) ).
+    " the app that left, as it answered before its leaving roundtrip - not
+    " start_called( ), so the result set right before the leave is not in it
+    temp51 ?= lo_sim->get_nav_left( ).
+    lo_left = temp51.
+    cl_abap_unit_assert=>assert_equals( exp = `edit me`
+                                        act = lo_left->ms_row-name ).
+
+  ENDMETHOD.
+
+  METHOD timer_one_shot.
+
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA temp9 TYPE REF TO ltcl_app_count.
+        DATA lx TYPE REF TO /z2ui5/cx_ui5_util_error.
+        DATA temp46 TYPE xsdboolean.
+    DATA ls_timer TYPE /z2ui5/cl_frontend_sim=>ty_s_timer.
+    DATA temp47 TYPE xsdboolean.
+    DATA temp52 TYPE REF TO ltcl_app_count.
+        DATA temp48 TYPE xsdboolean.
+    CREATE OBJECT temp9 TYPE ltcl_app_count.
+    lo_sim = /z2ui5/cl_frontend_sim=>start_instance( temp9 ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_timer( ) ).
+    TRY.
+        lo_sim->tick( ).
+        cl_abap_unit_assert=>fail( `expected an error for a tick without a timer` ).
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
+        temp46 = boolc( lx->get_text( ) CS `TICK_NO_TIMER` ).
+        cl_abap_unit_assert=>assert_true( temp46 ).
+    ENDTRY.
+
+    " a START_TIMER arms it ...
+    lo_sim->click( `TIMER_ON` ).
+    ls_timer = lo_sim->get_timer( ).
+    cl_abap_unit_assert=>assert_equals( exp = `TICK`
+                                        act = ls_timer-event ).
+    cl_abap_unit_assert=>assert_equals( exp = 1000
+                                        act = ls_timer-delay_ms ).
+    cl_abap_unit_assert=>assert_false( ls_timer-repeat ).
+
+    " ... its tick is a roundtrip for its event, marked as a tick ...
+    lo_sim->tick( ).
+    temp47 = boolc( lo_sim->get_request_json( ) CS `"TIMER":true` ).
+    cl_abap_unit_assert=>assert_true( temp47 ).
+    temp52 ?= lo_sim->get_app_instance( ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = temp52->mv_count ).
+
+    " ... and a one-shot timer is spent by the roundtrip that did not arm it
+    " again
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_timer( ) ).
+    TRY.
+        lo_sim->tick( ).
+        cl_abap_unit_assert=>fail( `expected an error for a spent timer` ).
+      CATCH /z2ui5/cx_ui5_util_error INTO lx.
+        temp48 = boolc( lx->get_text( ) CS `TICK_NO_TIMER` ).
+        cl_abap_unit_assert=>assert_true( temp48 ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD timer_declared_repeats.
+
+    " client->timer_set( ): armed with the first display, repeating
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA temp10 TYPE REF TO ltcl_app_poll.
+    DATA ls_timer TYPE /z2ui5/cl_frontend_sim=>ty_s_timer.
+    DATA temp53 TYPE REF TO ltcl_app_poll.
+    DATA lo_resumed TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA temp54 TYPE REF TO ltcl_app_poll.
+    DATA temp55 TYPE REF TO ltcl_app_popup.
+    CREATE OBJECT temp10 TYPE ltcl_app_poll.
+    lo_sim = /z2ui5/cl_frontend_sim=>start_instance( temp10 ).
+    ls_timer = lo_sim->get_timer( ).
+    cl_abap_unit_assert=>assert_equals( exp = `REFRESH`
+                                        act = ls_timer-event ).
+    cl_abap_unit_assert=>assert_equals( exp = 1000
+                                        act = ls_timer-delay_ms ).
+    cl_abap_unit_assert=>assert_true( ls_timer-no_busy ).
+    cl_abap_unit_assert=>assert_true( ls_timer-repeat ).
+
+    " it keeps ticking - and a click in between does not end it
+    lo_sim->tick( )->tick( )->click( `NONE` ).
+    temp53 ?= lo_sim->get_app_instance( ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = temp53->mv_count ).
+    cl_abap_unit_assert=>assert_equals( exp = `REFRESH`
+                                        act = lo_sim->get_timer( )-event ).
+
+    " the browser keeps it across requests: get_state( ) carries it
+    lo_resumed = /z2ui5/cl_frontend_sim=>resume( id    = lo_sim->get_id( )
+                                                      state = lo_sim->get_state( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `REFRESH`
+                                        act = lo_resumed->get_timer( )-event ).
+    lo_resumed->tick( ).
+    temp54 ?= lo_resumed->get_app_instance( ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = temp54->mv_count ).
+
+    " a navigation ends it, the way back arms it again
+    lo_sim->click( `CALL` ).
+    temp55 ?= lo_sim->get_nav_called( ).
+    cl_abap_unit_assert=>assert_bound( temp55 ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_timer( ) ).
+    lo_sim->click( `CLOSE` ).
+    cl_abap_unit_assert=>assert_bound( lo_sim->get_nav_left( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `REFRESH`
+                                        act = lo_sim->get_timer( )-event ).
+
+    " timer_stop( ) ends it
+    lo_sim->click( `STOP` ).
+    cl_abap_unit_assert=>assert_initial( lo_sim->get_timer( ) ).
+
+  ENDMETHOD.
+
+  METHOD app_instance.
+
+    " the first roundtrip runs the instance the test prepared
+    DATA lo_app TYPE REF TO ltcl_app_count.
+    DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
+    DATA temp49 TYPE xsdboolean.
+    DATA li_first TYPE REF TO /z2ui5/if_app.
+    DATA temp50 TYPE xsdboolean.
+    DATA lv_id TYPE string.
+    DATA li_sticky TYPE REF TO /z2ui5/if_app.
+    DATA temp51 TYPE xsdboolean.
+    DATA temp52 TYPE xsdboolean.
+    DATA temp56 TYPE REF TO ltcl_app_count.
+    CREATE OBJECT lo_app TYPE ltcl_app_count.
+    lo_sim = /z2ui5/cl_frontend_sim=>start_instance( lo_app ).
+    temp49 = boolc( lo_sim->get_app_instance( ) = lo_app ).
+    cl_abap_unit_assert=>assert_true( temp49 ).
+
+    " a draft-based app is restored from its draft - a new instance
+    li_first = lo_sim->click( `COUNT` )->get_app_instance( ).
+    temp50 = boolc( li_first = lo_app ).
+    cl_abap_unit_assert=>assert_false( temp50 ).
+    lv_id = lo_sim->get_id( ).
+    li_sticky = lo_sim->click( `STICKY` )->get_app_instance( ).
+    temp51 = boolc( li_sticky = li_first ).
+    cl_abap_unit_assert=>assert_false( temp51 ).
+
+    " a stateful one keeps it, as the session keeps the handler
+    temp52 = boolc( lo_sim->click( `COUNT` )->get_app_instance( ) = li_sticky ).
+    cl_abap_unit_assert=>assert_true( temp52 ).
+    temp56 ?= li_sticky.
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = temp56->mv_count ).
+
+    " a resumed instance has run no roundtrip yet
+    cl_abap_unit_assert=>assert_not_bound( /z2ui5/cl_frontend_sim=>resume( lv_id )->get_app_instance( ) ).
+
+  ENDMETHOD.
+
 ENDCLASS.
 
 
@@ -1522,16 +1979,16 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD marker_insert.
-    DATA temp40 TYPE /z2ui5/t_01.
-    DATA ls_db LIKE temp40.
+    DATA temp57 TYPE /z2ui5/t_01.
+    DATA ls_db LIKE temp57.
 
     " an uncommitted row in the caller's LUW - what the framework's rollback
     " bracket around main( ) must discard in the draft path
     mv_marker_id = /z2ui5/cl_ui5_util_context=>uuid_get_c32( ).
-    CLEAR temp40.
-    temp40-id = mv_marker_id.
-    temp40-data = `simulator rollback marker`.
-    ls_db = temp40.
+    CLEAR temp57.
+    temp57-id = mv_marker_id.
+    temp57-data = `simulator rollback marker`.
+    ls_db = temp57.
     INSERT /z2ui5/t_01 FROM ls_db.
 
   ENDMETHOD.
@@ -1539,11 +1996,11 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
   METHOD marker_exists.
 
     DATA lv_id TYPE /z2ui5/t_01-id.
-    DATA temp38 TYPE xsdboolean.
+    DATA temp53 TYPE xsdboolean.
     SELECT SINGLE id FROM /z2ui5/t_01 INTO lv_id
       WHERE id = mv_marker_id.
-    temp38 = boolc( sy-subrc = 0 AND lv_id IS NOT INITIAL ).
-    result = temp38.
+    temp53 = boolc( sy-subrc = 0 AND lv_id IS NOT INITIAL ).
+    result = temp53.
 
   ENDMETHOD.
 
@@ -1552,9 +2009,9 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
     DATA lo_sim TYPE REF TO /z2ui5/cl_frontend_sim.
     DATA lv_id TYPE string.
     DATA lv_prev TYPE /z2ui5/t_01-id_prev.
-    DATA temp41 TYPE string.
-    FIELD-SYMBOLS <temp6> LIKE LINE OF mt_id.
-    DATA temp7 LIKE sy-tabix.
+    DATA temp58 TYPE string.
+    FIELD-SYMBOLS <temp11> LIKE LINE OF mt_id.
+    DATA temp12 LIKE sy-tabix.
     lo_sim = /z2ui5/cl_frontend_sim=>start( `Z2UI5_CL_FRONTEND_EXAMPLE` ).
     track( lo_sim ).
     lo_sim->set_value( name  = `MV_NAME`
@@ -1569,15 +2026,15 @@ CLASS ltcl_frontend_simulator_db IMPLEMENTATION.
     SELECT SINGLE id_prev FROM /z2ui5/t_01 INTO lv_prev
       WHERE id = lv_id.
     cl_abap_unit_assert=>assert_subrc( ).
-    temp41 = lv_prev.
-    temp7 = sy-tabix.
-    READ TABLE mt_id INDEX 1 ASSIGNING <temp6>.
-    sy-tabix = temp7.
+    temp58 = lv_prev.
+    temp12 = sy-tabix.
+    READ TABLE mt_id INDEX 1 ASSIGNING <temp11>.
+    sy-tabix = temp12.
     IF sy-subrc <> 0.
       ASSERT 1 = 0.
     ENDIF.
-    cl_abap_unit_assert=>assert_equals( exp = <temp6>
-                                        act = temp41 ).
+    cl_abap_unit_assert=>assert_equals( exp = <temp11>
+                                        act = temp58 ).
 
   ENDMETHOD.
 
