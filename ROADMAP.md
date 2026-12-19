@@ -190,7 +190,9 @@ seam it already implies:
 - `z2ui5_cl_frontend_session` — protocol only: roundtrip, draft id, sticky
   handling, resume, app stack. Essentially what exists today.
 - `z2ui5_cl_frontend_view` — response XML to control tree with binding paths.
-  Falls out of 3.1.
+  The class exists already: it holds the view rules of `check_view( )` and
+  `parse_xml( )`, the elements of a view with their parents. The tree with
+  binding paths falls out of 3.1.
 - `z2ui5_if_frontend` — the contract an alternative frontend implements.
 
 The simulator becomes a thin facade over the two. A SAP GUI renderer, a console
