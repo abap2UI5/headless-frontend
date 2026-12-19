@@ -385,10 +385,11 @@ the usage documentation:
 ## Installation
 
 Install with [abapGit](https://abapgit.org). Requires
-[abap2UI5](https://github.com/abap2UI5/abap2UI5) in the same system, at a
-version that speaks wire protocol 3 (1.151.0 on: the response sections
-`S_FRONT.VIEWS`, `NAV` and `ACTIONS`) — a response that names another protocol
-is refused with `PROTOCOL_MISMATCH`. Runs on ABAP
+[abap2UI5](https://github.com/abap2UI5/abap2UI5) 1.152.0 or later in the same
+system - the first release with `z2ui5_cl_ui5_headless` (see below). It speaks
+wire protocol 3 (1.151.0 on: the response sections `S_FRONT.VIEWS`, `NAV` and
+`ACTIONS`) — a response that names another protocol is refused with
+`PROTOCOL_MISMATCH`. Runs on ABAP
 Standard, ABAP Cloud and 7.02: on 7.02 - 7.40 install the branch `702`, which
 `publish-702` downports from `main` on every push (with abap2UI5 from its
 `702` branch).
@@ -396,7 +397,7 @@ Standard, ABAP Cloud and 7.02: on 7.02 - 7.40 install the branch `702`, which
 The simulator runs every roundtrip through `z2ui5_cl_ui5_headless`, the
 released headless entry of abap2UI5's `src/02` (request JSON in, response JSON
 out, a stateful app kept per instance; `draft_check( )` / `draft_read( )` for
-`resume( )`) - the next release after 1.151.0 is the first that has it. What it
+`resume( )`) - 1.152.0 is the first release that has it. What it
 still borrows from outside the released API is the core's vendored JSON
 library and the protocol's constants (`z2ui5_if_ui5_types`) - a core change
 there can require a change here.
