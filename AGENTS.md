@@ -21,6 +21,7 @@ a pointer at it, nothing more. Human-facing docs: [README](README.md),
 | `src/z2ui5_cl_frontend_view.clas.abap` | the view rules (V1-V11) on view XML - `check_view( )` of the simulator runs them over every open layer |
 | `src/z2ui5_cl_frontend_{example,form,layers}.clas.abap` | example apps the tests drive |
 | `abaplint.jsonc`, `.github/abaplint/abap_{cloud,702}.jsonc` | the three lint configurations |
+| `abap2ui5lint.jsonc`, `abap2ui5lint-baseline.json` | the abap2UI5 linter over the apps under `src` and the views they build (`npm run lint:abap2ui5`, workflow `ABAP2UI5_LINT`); the findings at adoption are in the baseline - fix one, then `npx abap2ui5lint --update-baseline` |
 | `.github/scripts/unit.mjs` | ABAP Unit on the transpiled abap2UI5 of `@abap2ui5/node-runtime` |
 | `.github/scripts/rename.mjs` | the namespace rename check, shared with the addons - change it everywhere or nowhere |
 | `.github/scripts/downport-fixes.mjs` | the text rewrites of `npm run auto_downport` (`syfixes`, `strip_trailing_ws`, `abaplintpathfix`) - node, not `sed -i`, so they run on BSD/macOS sed too |
@@ -48,7 +49,7 @@ a pointer at it, nothing more. Human-facing docs: [README](README.md),
 
 ```sh
 npm ci
-npm run check   # lint (standard), lint:cloud, rename
+npm run check   # lint (standard), lint:cloud, lint:abap2ui5, rename
 npm run unit    # ABAP Unit on @abap2ui5/node-runtime
 ```
 

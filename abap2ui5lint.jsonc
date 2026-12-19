@@ -1,0 +1,26 @@
+{
+  // abap2UI5-linter - checks a whole app class without an SAP system: the ABAP
+  // and the view it produces, together. Here: the example and simulation apps
+  // under src, the apps the headless frontend is shown and tested with.
+  // abaplint (abaplint.jsonc) checks the same files for syntax and style.
+  // https://github.com/abap2UI5/linter
+  "$schema": "./node_modules/@abap2ui5/linter/data/abap2ui5lint.schema.json",
+
+  "paths": ["src"],
+
+  // The oldest release abap2UI5 supports, the floor of the core.
+  "ui5": "1.71",
+  "distribution": "openui5",
+
+  // Required, not merely left on: a default-on gate whose runtime is missing
+  // steps aside and the run stays green.
+  "render": true,
+
+  // Adoption-time debt: the findings the apps had when the linter came in.
+  // They are counted and never listed, a NEW one fails normally, and an entry
+  // whose finding is gone is stale and fails too - so this file only shrinks.
+  // Refresh it with `npx abap2ui5lint --update-baseline` after fixing.
+  "baseline": "abap2ui5lint-baseline.json",
+
+  "failOn": "warning"
+}

@@ -1,0 +1,33 @@
+name: ABAP2UI5_LINT
+
+# The abap2UI5-linter over the apps under src (abap2ui5lint.jsonc): the ABAP
+# and the view it builds, checked together, the render gate in a headless
+# Chromium. The findings at adoption are in abap2ui5lint-baseline.json - a
+# new one fails, a stale entry fails too.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ABAP2UI5_LINT-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ABAP2UI5_LINT:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: '22'
+        cache: 'npm'
+    - run: npm ci
+    - run: npx playwright install chromium --with-deps
+    - run: npm run lint:abap2ui5
