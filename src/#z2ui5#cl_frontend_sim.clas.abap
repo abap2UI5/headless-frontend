@@ -995,12 +995,12 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
 
     DATA ls_state TYPE ty_s_state.
         DATA temp60 TYPE string.
-        DATA temp1 TYPE REF TO /z2ui5/cl_ui5_ajs.
+        DATA temp3 TYPE REF TO /z2ui5/cl_ui5_ajs.
         DATA lx TYPE REF TO cx_root.
     TRY.
         temp60 = state.
-        temp1 = /z2ui5/cl_ui5_ajs=>parse( temp60 ).
-        temp1->to_abap( IMPORTING ev_container = ls_state ).
+        temp3 = /z2ui5/cl_ui5_ajs=>parse( temp60 ).
+        temp3->to_abap( IMPORTING ev_container = ls_state ).
       CATCH cx_root INTO lx.
         RAISE EXCEPTION TYPE /z2ui5/cx_ui5_util_error
           EXPORTING
@@ -1273,8 +1273,8 @@ CLASS /z2ui5/cl_frontend_sim IMPLEMENTATION.
 
     " the path as the frontend records it (/A/0/B), from the names an app
     " author wrote - upper case, empty segments dropped
-    TYPES temp1 TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
-DATA lt_seg TYPE temp1.
+    TYPES temp2 TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+DATA lt_seg TYPE temp2.
     DATA lv_path TYPE string.
     DATA lv_model TYPE string.
     DATA temp67 TYPE /z2ui5/cl_frontend_sim=>ty_s_edit.
@@ -1327,8 +1327,8 @@ DATA lt_seg TYPE temp1.
     DATA ls_edit LIKE LINE OF mt_edit.
     DATA lv_model TYPE string.
         DATA lv_path LIKE LINE OF lt_path.
-          TYPES temp2 TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
-DATA lt_seg TYPE temp2.
+          TYPES temp3 TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+DATA lt_seg TYPE temp3.
           DATA lv_attr_path TYPE string.
           DATA lt_step TYPE /z2ui5/cl_frontend_sim=>ty_t_step.
           DATA temp70 LIKE sy-subrc.
@@ -1491,8 +1491,8 @@ DATA lt_seg TYPE temp2.
     " a model path counts array indices from 0, an ajson path from 1
     DATA lv_index TYPE i.
 
-    TYPES temp3 TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
-DATA lt_seg TYPE temp3.
+    TYPES temp4 TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+DATA lt_seg TYPE temp4.
     DATA lv_seg LIKE LINE OF lt_seg.
       DATA temp74 TYPE string.
       DATA lv_parent LIKE temp74.
@@ -1720,7 +1720,7 @@ DATA lt_seg TYPE temp3.
 
     DATA lo_resp TYPE REF TO /z2ui5/if_ui5_ajs.
         DATA lx TYPE REF TO cx_root.
-    DATA temp1 TYPE xsdboolean.
+    DATA temp54 TYPE xsdboolean.
     DATA lv_app TYPE string.
     DATA lv_model_present TYPE abap_bool.
     DATA lv_model TYPE string.
@@ -1759,9 +1759,9 @@ DATA lt_seg TYPE temp3.
     " every navigation hop takes the standalone layers down - or replaces
     " them with what the app reached displays (z2ui5_cl_ui5_action=>
     " prepare_app_stack): both slots are in VIEWS
-    temp1 = boolc( lo_resp->exists( |/S_FRONT/VIEWS/{ /z2ui5/if_client=>cs_view-popup }| ) = abap_true
+    temp54 = boolc( lo_resp->exists( |/S_FRONT/VIEWS/{ /z2ui5/if_client=>cs_view-popup }| ) = abap_true
 AND lo_resp->exists( |/S_FRONT/VIEWS/{ /z2ui5/if_client=>cs_view-popover }| ) = abap_true ).
-    mv_views_hop = temp1.
+    mv_views_hop = temp54.
 
     " The class that answered. An app switch does not take the standalone
     " layers down here: the backend says so itself, as the teardown of POPUP
@@ -1843,7 +1843,7 @@ AND lo_resp->exists( |/S_FRONT/VIEWS/{ /z2ui5/if_client=>cs_view-popover }| ) = 
     DATA lv_path TYPE string.
     DATA lv_opt TYPE string.
     DATA lv_anchor TYPE string.
-      DATA temp2 TYPE xsdboolean.
+      DATA temp55 TYPE xsdboolean.
     lv_path = |/S_FRONT/VIEWS/{ slot }|.
     IF resp->exists( lv_path ) = abap_false.
       RETURN.
@@ -1865,9 +1865,9 @@ AND lo_resp->exists( |/S_FRONT/VIEWS/{ /z2ui5/if_client=>cs_view-popover }| ) = 
     ENDIF.
 
     IF slot = /z2ui5/if_client=>cs_view-main.
-      temp2 = boolc( resp->get_boolean( |{ lv_opt }/navBack| ) = abap_true
+      temp55 = boolc( resp->get_boolean( |{ lv_opt }/navBack| ) = abap_true
 OR resp->get_boolean( |{ lv_opt }/transitionBack| ) = abap_true ).
-      ms_nav-nav_back   = temp2.
+      ms_nav-nav_back   = temp55.
       ms_nav-transition = resp->get_string( |{ lv_opt }/transition| ).
     ENDIF.
 
@@ -2213,13 +2213,13 @@ OR resp->get_boolean( |{ lv_opt }/transitionBack| ) = abap_true ).
     DATA lv_event TYPE string.
     DATA lt_event TYPE string_table.
     DATA temp89 LIKE sy-subrc.
-    DATA temp3 TYPE xsdboolean.
+    DATA temp56 TYPE xsdboolean.
     lv_event = event.
     lt_event = get_events( layer ).
     READ TABLE lt_event WITH KEY table_line = lv_event TRANSPORTING NO FIELDS.
     temp89 = sy-subrc.
-    temp3 = boolc( temp89 = 0 ).
-    result = temp3. "#EC CI_SORTSEQ
+    temp56 = boolc( temp89 = 0 ).
+    result = temp56. "#EC CI_SORTSEQ
 
   ENDMETHOD.
 
@@ -2286,13 +2286,13 @@ OR resp->get_boolean( |{ lv_opt }/transitionBack| ) = abap_true ).
     DATA lv_id TYPE string.
     DATA lt_id TYPE string_table.
     DATA temp95 LIKE sy-subrc.
-    DATA temp4 TYPE xsdboolean.
+    DATA temp57 TYPE xsdboolean.
     lv_id = id.
     lt_id = get_ids( layer ).
     READ TABLE lt_id WITH KEY table_line = lv_id TRANSPORTING NO FIELDS.
     temp95 = sy-subrc.
-    temp4 = boolc( temp95 = 0 ).
-    result = temp4. "#EC CI_SORTSEQ
+    temp57 = boolc( temp95 = 0 ).
+    result = temp57. "#EC CI_SORTSEQ
 
   ENDMETHOD.
 
@@ -2605,8 +2605,8 @@ OR resp->get_boolean( |{ lv_opt }/transitionBack| ) = abap_true ).
     DATA ls_action LIKE LINE OF mt_action.
           DATA lv_delay TYPE string.
           DATA lv_flag TYPE string.
-          DATA temp5 TYPE xsdboolean.
-          DATA temp6 TYPE xsdboolean.
+          DATA temp58 TYPE xsdboolean.
+          DATA temp59 TYPE xsdboolean.
 
     " one timer per tab (ViewOps evStartTimer): a START_TIMER arms it - its
     " fourth argument X repeats it - STOP_TIMER ends it, and a one-shot
@@ -2625,11 +2625,11 @@ OR resp->get_boolean( |{ lv_opt }/transitionBack| ) = abap_true ).
             ms_timer-delay_ms = lv_delay.
           ENDIF.
           READ TABLE ls_action-t_arg INTO lv_flag INDEX 3.
-          temp5 = boolc( sy-subrc = 0 AND ( lv_flag = abap_true OR lv_flag = `true` ) ).
-          ms_timer-no_busy = temp5.
+          temp58 = boolc( sy-subrc = 0 AND ( lv_flag = abap_true OR lv_flag = `true` ) ).
+          ms_timer-no_busy = temp58.
           READ TABLE ls_action-t_arg INTO lv_flag INDEX 4.
-          temp6 = boolc( sy-subrc = 0 AND ( lv_flag = abap_true OR lv_flag = `true` ) ).
-          ms_timer-repeat  = temp6.
+          temp59 = boolc( sy-subrc = 0 AND ( lv_flag = abap_true OR lv_flag = `true` ) ).
+          ms_timer-repeat  = temp59.
           CLEAR: lv_delay,
                  lv_flag.
         WHEN /z2ui5/if_client=>cs_event-stop_timer.
@@ -2656,9 +2656,9 @@ OR resp->get_boolean( |{ lv_opt }/transitionBack| ) = abap_true ).
   ENDMETHOD.
 
   METHOD is_sticky.
-    DATA temp7 TYPE xsdboolean.
-    temp7 = boolc( mo_tab IS BOUND AND mo_tab->check_sticky( ) = abap_true ).
-    result = temp7.
+    DATA temp60 TYPE xsdboolean.
+    temp60 = boolc( mo_tab IS BOUND AND mo_tab->check_sticky( ) = abap_true ).
+    result = temp60.
   ENDMETHOD.
 
   METHOD get_state.
