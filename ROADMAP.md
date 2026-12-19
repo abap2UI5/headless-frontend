@@ -150,9 +150,10 @@ drives apps over MCP: every tool call is a separate HTTP request.
   `get_actions( )` and `get_events( )` are what the agent's screen snapshot is
   built from.
 - `close_layer( layer )` closes a layer the way a frontend event does
-  (`_event_client( cs_event-popup_close )`): no roundtrip, the layer and the
-  unsent edits of its model are gone, `get_state( )` reflects it. The agent
-  used to edit the private state JSON for its `@CLOSE_POPUP`.
+  (`follow_up_action( cs_event-popup_close )` wired in the view): no
+  roundtrip, the layer and the unsent edits of its model are gone,
+  `get_state( )` reflects it. The agent used to edit the private state JSON
+  for its `@CLOSE_POPUP`.
 
 ---
 
@@ -189,7 +190,9 @@ seam it already implies:
 - `z2ui5_cl_frontend_session` — protocol only: roundtrip, draft id, sticky
   handling, resume, app stack. Essentially what exists today.
 - `z2ui5_cl_frontend_view` — response XML to control tree with binding paths.
-  Falls out of 3.1.
+  The class exists already: it holds the view rules of `check_view( )` and
+  `parse_xml( )`, the elements of a view with their parents. The tree with
+  binding paths falls out of 3.1.
 - `z2ui5_if_frontend` — the contract an alternative frontend implements.
 
 The simulator becomes a thin facade over the two. A SAP GUI renderer, a console

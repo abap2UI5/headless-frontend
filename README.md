@@ -79,7 +79,7 @@ See [ROADMAP.md](ROADMAP.md) for where it goes from here.
 | `set_cell( table row column value layer )` | Queue one table cell as a row delta (`TABLE.__delta.row.COLUMN`), `row` 1-based |
 | `set_row( table row json layer )` | Queue several cells of one row from a JSON object (`{"QTY":3,"NAME":"Pen"}`), one row delta |
 | `select_row( table row column selected layer )` | Select / deselect a row — a boolean in the column its items bind `selected` to |
-| `close_layer( layer )` | Close a layer in the browser only (`_event_client( cs_event-popup_close )`) — no roundtrip |
+| `close_layer( layer )` | Close a layer in the browser only (`follow_up_action( cs_event-popup_close )` wired in the view) — no roundtrip |
 | `click( event t_arg layer timer )` | Fire an event, send the pending edits of the firing layer's model, replay the response; `timer = abap_true` sends it as the tick of a `START_TIMER` (`S_FRONT.TIMER`) |
 | `leave( layer )` | Press a control wired with `client->_event_nav_app_leave( )` — the `click( )` of that wire |
 | `tick( )` | Fire the tick of the timer the app runs (`get_timer( )`); raises when none runs |
@@ -271,16 +271,18 @@ The frontend has five view slots, and the simulator keeps them the same way:
   they inherit.
 - **`POPUP`, `POPOVER`** — standalone, on top of the page, each with its own
   copy of the model. A popover remembers the control it opens by
-  (`anchor_id`). Both die when the response names another app.
+  (`anchor_id`). Both die on every navigation hop: the backend sends their
+  teardown in `S_FRONT.VIEWS` (protocol 3), also for a hop to another
+  instance of the same class.
 
 A response's model is pushed into every open layer that belongs to the app that
 answered — exactly the frontend's rule, so a popup of a called app does not see
 the caller's model.
 
-A layer the browser closes on its own — `_event_client( cs_event-popup_close )`
-— is closed with `close_layer( )`: no roundtrip, the backend is not told, the
-layer and the unsent edits of its model are gone, and `get_state( )` no longer
-carries it.
+A layer the browser closes on its own — `follow_up_action( cs_event-popup_close )`
+wired in the view — is closed with `close_layer( )`: no roundtrip, the backend
+is not told, the layer and the unsent edits of its model are gone, and
+`get_state( )` no longer carries it.
 
 ### Event validation
 
@@ -383,10 +385,11 @@ the usage documentation:
 ## Installation
 
 Install with [abapGit](https://abapgit.org). Requires
-[abap2UI5](https://github.com/abap2UI5/abap2UI5) in the same system, at a
-version that speaks wire protocol 3 (1.151.0 on: the response sections
-`S_FRONT.VIEWS`, `NAV` and `ACTIONS`) — a response that names another protocol
-is refused with `PROTOCOL_MISMATCH`. Runs on ABAP
+[abap2UI5](https://github.com/abap2UI5/abap2UI5) 1.152.0 or later in the same
+system - the first release with `z2ui5_cl_ui5_headless` (see below). It speaks
+wire protocol 3 (1.151.0 on: the response sections `S_FRONT.VIEWS`, `NAV` and
+`ACTIONS`) — a response that names another protocol is refused with
+`PROTOCOL_MISMATCH`. Runs on ABAP
 Standard, ABAP Cloud and 7.02: on 7.02 - 7.40 install the branch `702`, which
 `publish-702` downports from `main` on every push (with abap2UI5 from its
 `702` branch).
@@ -394,7 +397,7 @@ Standard, ABAP Cloud and 7.02: on 7.02 - 7.40 install the branch `702`, which
 The simulator runs every roundtrip through `z2ui5_cl_ui5_headless`, the
 released headless entry of abap2UI5's `src/02` (request JSON in, response JSON
 out, a stateful app kept per instance; `draft_check( )` / `draft_read( )` for
-`resume( )`) - the next release after 1.151.0 is the first that has it. What it
+`resume( )`) - 1.152.0 is the first release that has it. What it
 still borrows from outside the released API is the core's vendored JSON
 library and the protocol's constants (`z2ui5_if_ui5_types`) - a core change
 there can require a change here.
