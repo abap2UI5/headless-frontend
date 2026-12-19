@@ -24,7 +24,7 @@ CLASS z2ui5_cl_frontend_view DEFINITION PUBLIC CREATE PUBLIC.
         name  TYPE string,
         value TYPE string,
       END OF ty_s_view_attr.
-    TYPES ty_t_view_attr TYPE STANDARD TABLE OF ty_s_view_attr WITH EMPTY KEY.
+    TYPES ty_t_view_attr TYPE STANDARD TABLE OF ty_s_view_attr WITH DEFAULT KEY.
     TYPES:
       BEGIN OF ty_s_view_node,
         name    TYPE string,
@@ -34,7 +34,7 @@ CLASS z2ui5_cl_frontend_view DEFINITION PUBLIC CREATE PUBLIC.
         in_item TYPE abap_bool,
         t_attr  TYPE ty_t_view_attr,
       END OF ty_s_view_node.
-    TYPES ty_t_view_node TYPE STANDARD TABLE OF ty_s_view_node WITH EMPTY KEY.
+    TYPES ty_t_view_node TYPE STANDARD TABLE OF ty_s_view_node WITH DEFAULT KEY.
 
     "! The view rules on one view XML, one line per violation, starting
     "! with the rule:
@@ -198,18 +198,22 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
 
     DATA lt_node TYPE ty_t_view_node.
     DATA lt_found TYPE string_table.
+        DATA x TYPE REF TO z2ui5_cx_ui5_util_error.
+        DATA temp15 LIKE LINE OF result.
+    DATA ls_node LIKE LINE OF lt_node.
 
     IF xml IS INITIAL.
       RETURN.
     ENDIF.
     TRY.
         lt_node = parse_xml( xml ).
-      CATCH z2ui5_cx_ui5_util_error INTO DATA(x).
-        INSERT |V1 the XML is not well-formed: { x->get_text( ) }| INTO TABLE result.
+      CATCH z2ui5_cx_ui5_util_error INTO x.
+        temp15 = |V1 the XML is not well-formed: { x->get_text( ) }|.
+        INSERT temp15 INTO TABLE result.
         RETURN.
     ENDTRY.
 
-    LOOP AT lt_node INTO DATA(ls_node).
+    LOOP AT lt_node INTO ls_node.
       lt_found = view_check_enum( ls_node ).
       INSERT LINES OF lt_found INTO TABLE result.
       lt_found = view_check_handler( ls_node ).
@@ -227,16 +231,27 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
     " sXML, not iXML: the reader the framework already parses its JSON with
     " (z2ui5_cl_ui5_ajs) - released on ABAP Cloud and there on 7.02. The
     " stack of the open elements names every element's parent
-    DATA lt_open TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES temp1 TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA lt_open TYPE temp1.
     DATA lv_parent TYPE i.
     DATA lv_index TYPE i.
     DATA lv_in_item TYPE abap_bool.
     FIELD-SYMBOLS <ls_parent> TYPE ty_s_view_node.
+        DATA temp16 TYPE string.
+        DATA li_reader TYPE REF TO if_sxml_reader.
+          DATA li_node TYPE REF TO if_sxml_node.
+            FIELD-SYMBOLS <temp17> LIKE LINE OF lt_open.
+            DATA temp18 LIKE sy-tabix.
+            DATA temp2 TYPE xsdboolean.
+          DATA temp19 TYPE REF TO if_sxml_open_element.
+          DATA ls_node TYPE z2ui5_cl_frontend_view=>ty_s_view_node.
+        DATA x TYPE REF TO cx_root.
 
     TRY.
-        DATA(li_reader) = cl_sxml_string_reader=>create( conv_xstring( CONV string( xml ) ) ).
+        temp16 = xml.
+        li_reader = cl_sxml_string_reader=>create( conv_xstring( temp16 ) ).
         DO.
-          DATA(li_node) = li_reader->read_next_node( ).
+          li_node = li_reader->read_next_node( ).
           IF li_node IS NOT BOUND.
             EXIT.
           ENDIF.
@@ -248,21 +263,29 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
           ENDIF.
           CLEAR: lv_parent, lv_in_item.
           IF lt_open IS NOT INITIAL.
-            lv_parent = lt_open[ lines( lt_open ) ].
-            ASSIGN result[ lv_parent ] TO <ls_parent>.
+            temp18 = sy-tabix.
+            READ TABLE lt_open INDEX lines( lt_open ) ASSIGNING <temp17>.
+            sy-tabix = temp18.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
+            lv_parent = <temp17>.
+            READ TABLE result INDEX lv_parent ASSIGNING <ls_parent>.
             " the children of a template aggregation are cloned per row
-            lv_in_item = xsdbool( <ls_parent>-in_item = abap_true
-                                  OR <ls_parent>-name = `template`
-                                  OR <ls_parent>-name = `rowSettingsTemplate` ).
+            temp2 = boolc( <ls_parent>-in_item = abap_true
+OR <ls_parent>-name = `template`
+OR <ls_parent>-name = `rowSettingsTemplate` ).
+            lv_in_item = temp2.
           ENDIF.
-          DATA(ls_node) = view_open_node( ii_open = CAST #( li_node )
+          temp19 ?= li_node.
+          ls_node = view_open_node( ii_open = temp19
                                           parent  = lv_parent
                                           in_item = lv_in_item ).
           INSERT ls_node INTO TABLE result.
           lv_index = lines( result ).
           INSERT lv_index INTO TABLE lt_open.
         ENDDO.
-      CATCH cx_root INTO DATA(x).
+      CATCH cx_root INTO x.
         RAISE EXCEPTION TYPE z2ui5_cx_ui5_util_error
           EXPORTING val = x.
     ENDTRY.
@@ -270,20 +293,28 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD view_open_node.
+    DATA temp3 TYPE xsdboolean.
+    DATA lt_attr TYPE if_sxml_attribute=>attributes.
+    DATA li_attr LIKE LINE OF lt_attr.
+      DATA temp20 TYPE ty_s_view_attr.
+      DATA ls_attr LIKE temp20.
 
     result-name    = ii_open->qname-name.
     result-prefix  = ii_open->prefix.
     result-parent  = parent.
     " a ColumnListItem is the row template of a sap.m.Table or List
-    result-in_item = xsdbool( in_item = abap_true OR result-name = `ColumnListItem` ).
+    temp3 = boolc( in_item = abap_true OR result-name = `ColumnListItem` ).
+    result-in_item = temp3.
 
-    DATA(lt_attr) = ii_open->get_attributes( ).
-    LOOP AT lt_attr INTO DATA(li_attr).
+    lt_attr = ii_open->get_attributes( ).
+    LOOP AT lt_attr INTO li_attr.
       IF li_attr->qname-name = `xmlns` OR li_attr->prefix = `xmlns`.
         CONTINUE.
       ENDIF.
-      DATA(ls_attr) = VALUE ty_s_view_attr( name  = li_attr->qname-name
-                                            value = li_attr->get_value( ) ).
+      CLEAR temp20.
+      temp20-name = li_attr->qname-name.
+      temp20-value = li_attr->get_value( ).
+      ls_attr = temp20.
       INSERT ls_attr INTO TABLE result-t_attr.
       IF ls_attr-name = `id` AND li_attr->prefix IS INITIAL.
         result-id = ls_attr-value.
@@ -294,7 +325,8 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
 
   METHOD view_attr.
 
-    LOOP AT node-t_attr INTO DATA(ls_attr) WHERE name = attr. "#EC CI_SORTSEQ
+    DATA ls_attr LIKE LINE OF node-t_attr.
+    LOOP AT node-t_attr INTO ls_attr WHERE name = attr. "#EC CI_SORTSEQ
       result = ls_attr-value.
       RETURN.
     ENDLOOP.
@@ -313,35 +345,48 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
 
   METHOD view_is_handler.
 
-    DATA(lv_value) = condense( CONV string( value ) ).
-    result = xsdbool( find( val = c_view_handler
-                            sub = | { name } | ) >= 0
-                      OR lv_value CP `.eB(*`
-                      OR lv_value CP `.eBP(*`
-                      OR lv_value CP `.eF(*` ).
+    DATA temp21 TYPE string.
+    DATA lv_value TYPE string.
+    DATA temp4 TYPE xsdboolean.
+    temp21 = value.
+    lv_value = condense( temp21 ).
+    temp4 = boolc( find( val = c_view_handler
+sub = | { name } | ) >= 0
+OR lv_value CP `.eB(*`
+OR lv_value CP `.eBP(*`
+OR lv_value CP `.eF(*` ).
+    result = temp4.
 
   ENDMETHOD.
 
   METHOD view_check_enum.
 
-    LOOP AT node-t_attr INTO DATA(ls_attr).
+    DATA ls_attr LIKE LINE OF node-t_attr.
+      DATA lv_where TYPE string.
+        DATA temp22 LIKE LINE OF result.
+        DATA temp23 LIKE LINE OF result.
+        DATA temp24 LIKE LINE OF result.
+    LOOP AT node-t_attr INTO ls_attr.
       " state of a sap.m.Switch is a boolean, not the enum ValueState
       IF find( val = c_view_enum
                sub = | { ls_attr-name } | ) < 0
           OR ( node-name = `Switch` AND ls_attr-name = `state` ).
         CONTINUE.
       ENDIF.
-      DATA(lv_where) = view_where( node = node
+      lv_where = view_where( node = node
                                    attr = ls_attr-name ).
       IF ls_attr-value IS INITIAL.
-        INSERT |V2 { lv_where } is empty| INTO TABLE result.
+        temp22 = |V2 { lv_where } is empty|.
+        INSERT temp22 INTO TABLE result.
       ELSEIF ls_attr-value(1) <> `{`.
         CONTINUE.
       ELSEIF strlen( ls_attr-value ) < 2 OR ls_attr-value+1(1) <> `=`.
-        INSERT |V2 { lv_where } = "{ ls_attr-value }": a plain binding renders an initial value as an empty string|
+        temp23 = |V2 { lv_where } = "{ ls_attr-value }": a plain binding renders an initial value as an empty string|.
+        INSERT temp23
                INTO TABLE result.
       ELSEIF view_last_literal( ls_attr-value ) IS INITIAL.
-        INSERT |V2 { lv_where } = "{ ls_attr-value }": the expression does not end with a quoted fallback value|
+        temp24 = |V2 { lv_where } = "{ ls_attr-value }": the expression does not end with a quoted fallback value|.
+        INSERT temp24
                INTO TABLE result.
       ENDIF.
     ENDLOOP.
@@ -352,19 +397,27 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
 
     DATA lt_found TYPE string_table.
 
-    LOOP AT node-t_attr INTO DATA(ls_attr).
-      DATA(lv_where) = view_where( node = node
+    DATA ls_attr LIKE LINE OF node-t_attr.
+      DATA lv_where TYPE string.
+        DATA temp25 LIKE LINE OF result.
+      DATA lt_part TYPE string_table.
+      DATA lv_part LIKE LINE OF lt_part.
+          DATA temp26 TYPE string_table.
+          DATA temp1 LIKE LINE OF temp26.
+    LOOP AT node-t_attr INTO ls_attr.
+      lv_where = view_where( node = node
                                    attr = ls_attr-name ).
       IF node-name = `HTML` AND ls_attr-name = `content` AND ls_attr-value CS `<script`.
-        INSERT |V10 { lv_where } contains a script element| INTO TABLE result.
+        temp25 = |V10 { lv_where } contains a script element|.
+        INSERT temp25 INTO TABLE result.
       ENDIF.
       IF ls_attr-value IS INITIAL OR view_is_handler( name  = ls_attr-name
                                                       value = ls_attr-value ) = abap_false.
         CONTINUE.
       ENDIF.
-      DATA(lt_part) = view_split( val = ls_attr-value
+      lt_part = view_split( val = ls_attr-value
                                   sep = `;` ).
-      LOOP AT lt_part INTO DATA(lv_part) WHERE table_line IS NOT INITIAL. "#EC CI_SORTSEQ
+      LOOP AT lt_part INTO lv_part WHERE table_line IS NOT INITIAL. "#EC CI_SORTSEQ
         IF lv_part CP `.eB(*` OR lv_part CP `.eBP(*`.
           lt_found = view_check_backend( part  = lv_part
                                          where = lv_where ).
@@ -372,7 +425,10 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
           lt_found = view_check_frontend( part  = lv_part
                                           where = lv_where ).
         ELSE.
-          lt_found = VALUE #( ( |V10 { lv_where }: "{ lv_part }" is no framework wire (raw JavaScript)| ) ).
+          CLEAR temp26.
+          temp1 = |V10 { lv_where }: "{ lv_part }" is no framework wire (raw JavaScript)|.
+          INSERT temp1 INTO TABLE temp26.
+          lt_found = temp26.
         ENDIF.
         INSERT LINES OF lt_found INTO TABLE result.
       ENDLOOP.
@@ -385,40 +441,60 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
     " .eB(['EVENT'], arg, ...) and .eBP($event, condition, ['EVENT'], arg,
     " ...): the event array, then the arguments up to the last bracket
     DATA lv_name TYPE string.
-    DATA(lv_open) = find( val = part
+    DATA lv_open TYPE i.
+    DATA lv_close TYPE i.
+    DATA lv_end TYPE i.
+      DATA temp28 LIKE LINE OF result.
+    DATA lt_name TYPE string_table.
+      FIELD-SYMBOLS <temp29> LIKE LINE OF lt_name.
+      DATA temp30 LIKE sy-tabix.
+      DATA temp31 LIKE LINE OF result.
+    DATA lt_arg TYPE string_table.
+    DATA lv_arg LIKE LINE OF lt_arg.
+        DATA temp32 LIKE LINE OF result.
+    lv_open = find( val = part
                           sub = `[` ).
-    DATA(lv_close) = -1.
+    lv_close = -1.
     IF lv_open >= 0.
       lv_close = find( val = part
                        sub = `]`
                        off = lv_open ).
     ENDIF.
-    DATA(lv_end) = find( val = part
+    lv_end = find( val = part
                          sub = `)`
                          occ = -1 ).
     IF lv_close < 0 OR lv_end < lv_close.
-      INSERT |V3 { where }: no event array in "{ part }"| INTO TABLE result.
+      temp28 = |V3 { where }: no event array in "{ part }"|.
+      INSERT temp28 INTO TABLE result.
       RETURN.
     ENDIF.
 
-    DATA(lt_name) = view_split( val = substring( val = part
+    lt_name = view_split( val = substring( val = part
                                                  off = lv_open + 1
                                                  len = lv_close - lv_open - 1 )
                                 sep = `,` ).
     IF lt_name IS NOT INITIAL.
-      lv_name = lt_name[ 1 ].
+      temp30 = sy-tabix.
+      READ TABLE lt_name INDEX 1 ASSIGNING <temp29>.
+      sy-tabix = temp30.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      lv_name = <temp29>.
     ENDIF.
     IF strlen( lv_name ) < 3 OR lv_name(1) <> `'`.
-      INSERT |V3 { where }: the event has no name in "{ part }"| INTO TABLE result.
+      temp31 = |V3 { where }: the event has no name in "{ part }"|.
+      INSERT temp31 INTO TABLE result.
     ENDIF.
 
-    DATA(lt_arg) = view_split( val = substring( val = part
+    lt_arg = view_split( val = substring( val = part
                                                 off = lv_close + 1
                                                 len = lv_end - lv_close - 1 )
                                sep = `,` ).
-    LOOP AT lt_arg INTO DATA(lv_arg) WHERE table_line IS NOT INITIAL. "#EC CI_SORTSEQ
+    LOOP AT lt_arg INTO lv_arg WHERE table_line IS NOT INITIAL. "#EC CI_SORTSEQ
       IF view_arg_simple( lv_arg ) = abap_false.
-        INSERT |V3 { where }: the argument "{ lv_arg }" is not simple| INTO TABLE result.
+        temp32 = |V3 { where }: the argument "{ lv_arg }" is not simple|.
+        INSERT temp32 INTO TABLE result.
       ENDIF.
     ENDLOOP.
 
@@ -429,9 +505,12 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
     " .eF('ACTION', ...) - the action is a name the framework knows
     " (z2ui5_if_client=>cs_event), never code
     DATA lv_name TYPE string.
-    DATA(lv_first) = find( val = part
+    DATA lv_first TYPE i.
+    DATA lv_second TYPE i.
+      DATA temp33 LIKE LINE OF result.
+    lv_first = find( val = part
                            sub = `'` ).
-    DATA(lv_second) = -1.
+    lv_second = -1.
     IF lv_first >= 0.
       lv_second = find( val = part
                         sub = `'`
@@ -443,12 +522,16 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
                            len = lv_second - lv_first - 1 ).
     ENDIF.
     IF lv_name IS INITIAL OR lv_name CN `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_`.
-      INSERT |V10 { where }: "{ part }" names no framework action| INTO TABLE result.
+      temp33 = |V10 { where }: "{ part }" names no framework action|.
+      INSERT temp33 INTO TABLE result.
     ENDIF.
 
   ENDMETHOD.
 
   METHOD view_check_item.
+      DATA temp34 LIKE LINE OF result.
+    DATA ls_attr LIKE LINE OF node-t_attr.
+        DATA temp35 LIKE LINE OF result.
 
     " a control in a row template exists once per row: an input there is
     " a table the user edits, which the rule asks to keep out of the rows
@@ -458,14 +541,16 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
                                                        attr  = `displayOnly` ) = `true` )
         AND NOT ( node-name = `Link` AND view_attr( node = node
                                                    attr  = `href` ) IS NOT INITIAL ).
-      INSERT |V11 { node-name }: an interactive control in a row template| INTO TABLE result.
+      temp34 = |V11 { node-name }: an interactive control in a row template|.
+      INSERT temp34 INTO TABLE result.
     ENDIF.
 
-    LOOP AT node-t_attr INTO DATA(ls_attr) WHERE value IS NOT INITIAL. "#EC CI_SORTSEQ
+    LOOP AT node-t_attr INTO ls_attr WHERE value IS NOT INITIAL. "#EC CI_SORTSEQ
       IF view_is_handler( name  = ls_attr-name
                           value = ls_attr-value ) = abap_true.
-        INSERT |V11 { view_where( node = node
-                                  attr = ls_attr-name ) }: an event handler in a row template| INTO TABLE result.
+        temp35 = |V11 { view_where( node = node
+attr = ls_attr-name ) }: an event handler in a row template|.
+        INSERT temp35 INTO TABLE result.
       ENDIF.
     ENDLOOP.
 
@@ -474,9 +559,14 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
   METHOD view_last_literal.
 
     " the closing brackets of a chain are skipped: {= a ? 'X' : (b ? 'Y' : 'Z') }
-    DATA(lv_text) = shift_right( val = CONV string( val )
+    DATA temp36 TYPE string.
+    DATA lv_text TYPE string.
+    DATA lv_len TYPE i.
+    DATA lv_start TYPE i.
+    temp36 = val.
+    lv_text = shift_right( val = temp36
                                  sub = ` ` ).
-    DATA(lv_len) = strlen( lv_text ).
+    lv_len = strlen( lv_text ).
     IF lv_len < 5 OR substring( val = lv_text
                                 off = lv_len - 1
                                 len = 1 ) <> `}`.
@@ -499,7 +589,7 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
                                 len = 1 ) <> `'`.
       RETURN.
     ENDIF.
-    DATA(lv_start) = find( val = lv_text
+    lv_start = find( val = lv_text
                            sub = `'`
                            occ = -2 ).
     IF lv_start < 0 OR lv_len - 2 <= lv_start.
@@ -516,24 +606,34 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
     " a literal, ${PATH}, or a $event / $source / $parameters path down to
     " the value - what the frontend resolves through a binding, not code
     CONSTANTS lc_ctx_path TYPE string VALUE `.getBindingContext().getPath()`.
-    DATA(lv_arg) = condense( CONV string( val ) ).
-    DATA(lv_len) = strlen( lv_arg ).
+    DATA temp37 TYPE string.
+    DATA lv_arg TYPE string.
+    DATA lv_len TYPE i.
+      DATA temp5 TYPE xsdboolean.
+      DATA lv_head TYPE string.
+      DATA temp6 TYPE xsdboolean.
+    DATA lv_inner TYPE string.
+    temp37 = val.
+    lv_arg = condense( temp37 ).
+    lv_len = strlen( lv_arg ).
     IF lv_len = 0 OR lv_arg CO `0123456789` OR lv_arg = `true` OR lv_arg = `false`.
       result = abap_true.
       RETURN.
     ENDIF.
     IF lv_arg(1) = `'`.
-      result = xsdbool( lv_len >= 2 AND substring( val = lv_arg
-                                                   off = lv_len - 1
-                                                   len = 1 ) = `'` ).
+      temp5 = boolc( lv_len >= 2 AND substring( val = lv_arg
+off = lv_len - 1
+len = 1 ) = `'` ).
+      result = temp5.
       RETURN.
     ENDIF.
     " the path of the row a drop or a selection names:
     " ${$parameters>/draggedControl}.getBindingContext().getPath()
     IF strlen( lc_ctx_path ) < lv_len AND lv_arg CP |*{ lc_ctx_path }|.
-      DATA(lv_head) = substring( val = lv_arg
+      lv_head = substring( val = lv_arg
                                  len = lv_len - strlen( lc_ctx_path ) ).
-      result = xsdbool( lv_head CP `${$parameters>/*}` AND view_arg_simple( lv_head ) = abap_true ).
+      temp6 = boolc( lv_head CP `${$parameters>/*}` AND view_arg_simple( lv_head ) = abap_true ).
+      result = temp6.
       RETURN.
     ENDIF.
     IF lv_len < 4 OR lv_arg(2) <> `${` OR substring( val  = lv_arg
@@ -541,7 +641,7 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
                                                       len = 1 ) <> `}`.
       RETURN.
     ENDIF.
-    DATA(lv_inner) = substring( val = lv_arg
+    lv_inner = substring( val = lv_arg
                                 off = 2
                                 len = lv_len - 3 ).
     IF lv_inner IS INITIAL OR lv_inner CA ` ?:=()+!&|<'"{}`.
@@ -563,12 +663,18 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
     DATA lv_depth TYPE i.
     DATA lv_from TYPE i.
     DATA lv_part TYPE string.
-    DATA(lv_text) = CONV string( val ).
-    DATA(lv_len) = strlen( lv_text ).
-    DATA(lv_pos) = 0.
+    DATA temp38 TYPE string.
+    DATA lv_text LIKE temp38.
+    DATA lv_len TYPE i.
+    DATA lv_pos TYPE i.
+      DATA lv_char TYPE string.
+    temp38 = val.
+    lv_text = temp38.
+    lv_len = strlen( lv_text ).
+    lv_pos = 0.
 
     WHILE lv_pos < lv_len.
-      DATA(lv_char) = substring( val = lv_text
+      lv_char = substring( val = lv_text
                                  off = lv_pos
                                  len = 1 ).
       IF lv_quote IS NOT INITIAL.
@@ -604,12 +710,15 @@ CLASS z2ui5_cl_frontend_view IMPLEMENTATION.
 
   METHOD check_actions.
 
-    DATA(lv_timers) = 0.
+    DATA lv_timers TYPE i.
+      DATA temp39 LIKE LINE OF result.
+    lv_timers = 0.
     LOOP AT t_action TRANSPORTING NO FIELDS WHERE table_line = z2ui5_if_client=>cs_event-start_timer. "#EC CI_SORTSEQ
       lv_timers = lv_timers + 1.
     ENDLOOP.
     IF lv_timers > 1.
-      INSERT |V4 { lv_timers } START_TIMER in the follow-up actions of one roundtrip| INTO TABLE result.
+      temp39 = |V4 { lv_timers } START_TIMER in the follow-up actions of one roundtrip|.
+      INSERT temp39 INTO TABLE result.
     ENDIF.
 
   ENDMETHOD.
