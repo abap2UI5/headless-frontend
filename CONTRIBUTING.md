@@ -4,7 +4,7 @@
 
 ```sh
 npm ci
-npm run lint          # abaplint, ABAP Standard
+npm run check         # abaplint (ABAP Standard, ABAP Cloud) and the rename check
 npm run unit          # the ABAP Unit tests on abap2UI5's transpiled runtime
 ```
 
@@ -13,8 +13,8 @@ Install into a system with [abapGit](https://abapgit.org);
 
 ## Gates
 
-Three abaplint configurations and the unit tests run on every push and pull
-request, and all four must be green:
+Three abaplint configurations, the unit tests and the namespace rename check
+run on every push and pull request, and all of them must be green:
 
 | Workflow | Config | Checks |
 | --- | --- | --- |
@@ -22,13 +22,14 @@ request, and all four must be green:
 | `ABAP_CLOUD` | `.github/abaplint/abap_cloud.jsonc` | ABAP Cloud language version |
 | `ABAP_702` | `.github/abaplint/abap_702.jsonc` | downports the source, then lints it as v702 |
 | `ABAP_UNIT` | `.github/scripts/unit.mjs` | the ABAP Unit tests on the transpiled abap2UI5 of `@abap2ui5/node-runtime` (`npm run unit`) |
+| `check-rename` | `.github/scripts/rename.mjs` | renames `z2ui5_` to the longest prefix a namespace rename allows, together with abap2UI5, and checks object name lengths and literals (`npm run rename`) |
 
 `ABAP_702` runs `npm run downport` first, which rewrites the sources in place.
 That transformation belongs to CI only — **never commit downported source**. The
 repo is written in modern ABAP; 7.02 support is produced, not maintained by
 hand.
 
-Run `npm run lint` before every commit and leave it at zero issues.
+Run `npm run check` before every commit and leave it at zero issues.
 
 ## Conventions
 
