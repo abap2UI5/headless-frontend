@@ -1,7 +1,7 @@
 "! Headless browser simulator for abap2UI5 apps.
 "!
 "! Drives an app through the same request/response JSON protocol the UI5
-"! frontend uses (see abap2UI5 app/webapp/core/Server.js), but entirely on the
+"! frontend uses (see abap2UI5 bundle/webapp/core/Server.js), but entirely on the
 "! server - no browser required. Each call to start( )/click( ) is one
 "! roundtrip: the request struct is filled, z2ui5_cl_ui5_headless runs the
 "! app, and the response is replayed the way the frontend replays it - view
