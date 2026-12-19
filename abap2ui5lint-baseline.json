@@ -1,0 +1,15 @@
+{
+  "note": "abap2ui5-linter baseline: findings that existed when the linter was adopted. Suppressed on every run; NEW findings still fail, a STALE entry fails too. Regenerate with --update-baseline.",
+  "findings": {
+    "src/z2ui5_cl_frontend_form.clas.abap|separate-lifecycle-ifs||check_on_navigated|": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|close-only-roundtrip||popover|POPOVER_CLOSE": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|close-only-roundtrip||popup|POPUP_CANCEL": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|event-arg-single-row-table|||`${NAME}`": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|handler-without-event|||APP_STATE": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|handler-without-event|||NAV": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|handler-without-event|||REFRESH": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|handler-without-event|||STICKY": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|separate-lifecycle-ifs||check_on_navigated|": 1,
+    "src/z2ui5_cl_frontend_layers.clas.abap|stateful-without-release||nav_app_call|navigation": 1
+  }
+}
