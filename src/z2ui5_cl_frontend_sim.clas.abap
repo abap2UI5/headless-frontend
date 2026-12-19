@@ -314,10 +314,11 @@ CLASS z2ui5_cl_frontend_sim DEFINITION PUBLIC FINAL CREATE PRIVATE.
         VALUE(result) TYPE REF TO z2ui5_cl_frontend_sim.
 
     "! Close a layer in the browser only - what a frontend event does
-    "! (_event_client( cs_event-popup_close ), the VIEW_SLOTS destroy action):
-    "! no roundtrip, the backend is not told. The layer and the unsent edits
-    "! of its model are gone; get_layers( ) and get_state( ) reflect it. A
-    "! layer that is not open is left as it is, as on the frontend.
+    "! (follow_up_action( cs_event-popup_close ) wired in the view, the
+    "! VIEW_SLOTS destroy action): no roundtrip, the backend is not told. The
+    "! layer and the unsent edits of its model are gone; get_layers( ) and
+    "! get_state( ) reflect it. A layer that is not open is left as it is, as
+    "! on the frontend.
     "! @parameter layer  | A z2ui5_if_client=>cs_view value (POPUP, POPOVER, NEST, NEST2, MAIN).
     "! @parameter result | The simulator instance (for fluent chaining).
     METHODS close_layer

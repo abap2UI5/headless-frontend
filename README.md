@@ -79,7 +79,7 @@ See [ROADMAP.md](ROADMAP.md) for where it goes from here.
 | `set_cell( table row column value layer )` | Queue one table cell as a row delta (`TABLE.__delta.row.COLUMN`), `row` 1-based |
 | `set_row( table row json layer )` | Queue several cells of one row from a JSON object (`{"QTY":3,"NAME":"Pen"}`), one row delta |
 | `select_row( table row column selected layer )` | Select / deselect a row — a boolean in the column its items bind `selected` to |
-| `close_layer( layer )` | Close a layer in the browser only (`_event_client( cs_event-popup_close )`) — no roundtrip |
+| `close_layer( layer )` | Close a layer in the browser only (`follow_up_action( cs_event-popup_close )` wired in the view) — no roundtrip |
 | `click( event t_arg layer timer )` | Fire an event, send the pending edits of the firing layer's model, replay the response; `timer = abap_true` sends it as the tick of a `START_TIMER` (`S_FRONT.TIMER`) |
 | `leave( layer )` | Press a control wired with `client->_event_nav_app_leave( )` — the `click( )` of that wire |
 | `tick( )` | Fire the tick of the timer the app runs (`get_timer( )`); raises when none runs |
@@ -277,10 +277,10 @@ A response's model is pushed into every open layer that belongs to the app that
 answered — exactly the frontend's rule, so a popup of a called app does not see
 the caller's model.
 
-A layer the browser closes on its own — `_event_client( cs_event-popup_close )`
-— is closed with `close_layer( )`: no roundtrip, the backend is not told, the
-layer and the unsent edits of its model are gone, and `get_state( )` no longer
-carries it.
+A layer the browser closes on its own — `follow_up_action( cs_event-popup_close )`
+wired in the view — is closed with `close_layer( )`: no roundtrip, the backend
+is not told, the layer and the unsent edits of its model are gone, and
+`get_state( )` no longer carries it.
 
 ### Event validation
 

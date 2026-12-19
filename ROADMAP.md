@@ -150,9 +150,10 @@ drives apps over MCP: every tool call is a separate HTTP request.
   `get_actions( )` and `get_events( )` are what the agent's screen snapshot is
   built from.
 - `close_layer( layer )` closes a layer the way a frontend event does
-  (`_event_client( cs_event-popup_close )`): no roundtrip, the layer and the
-  unsent edits of its model are gone, `get_state( )` reflects it. The agent
-  used to edit the private state JSON for its `@CLOSE_POPUP`.
+  (`follow_up_action( cs_event-popup_close )` wired in the view): no
+  roundtrip, the layer and the unsent edits of its model are gone,
+  `get_state( )` reflects it. The agent used to edit the private state JSON
+  for its `@CLOSE_POPUP`.
 
 ---
 
