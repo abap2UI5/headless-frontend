@@ -271,7 +271,9 @@ The frontend has five view slots, and the simulator keeps them the same way:
   they inherit.
 - **`POPUP`, `POPOVER`** — standalone, on top of the page, each with its own
   copy of the model. A popover remembers the control it opens by
-  (`anchor_id`). Both die when the response names another app.
+  (`anchor_id`). Both die on every navigation hop: the backend sends their
+  teardown in `S_FRONT.VIEWS` (protocol 3), also for a hop to another
+  instance of the same class.
 
 A response's model is pushed into every open layer that belongs to the app that
 answered — exactly the frontend's rule, so a popup of a called app does not see
